@@ -3,8 +3,8 @@
 const { sections, kinds } = require('./catalog.cjs');
 const title = 'Γορτυνία – Ιστορία, Μνήμη & Πολιτισμός';
 const subtitle = 'Ψηφιακή Εγκυκλοπαίδεια και Ιστορικό Αρχείο της Γορτυνίας';
-const photo = 'https://upload.wikimedia.org/wikipedia/commons/thumb/3/3e/DimitsanaArkadiasPanoramicView.jpg/1280px-DimitsanaArkadiasPanoramicView.jpg';
-const photoSource = 'https://commons.wikimedia.org/wiki/File:DimitsanaArkadiasPanoramicView.jpg';
+const photo = 'https://thumb.wikimedia.org/wikipedia/commons/thumb/3/31/%CE%91%CF%81%CF%87%CE%B1%CE%AF%CE%B1_%CE%93%CF%8C%CF%81%CF%84%CF%85%CE%BD%CE%B1_3495.jpg/1280px-%CE%91%CF%81%CF%87%CE%B1%CE%AF%CE%B1_%CE%93%CF%8C%CF%81%CF%84%CF%85%CE%BD%CE%B1_3495.jpg';
+const photoSource = 'https://commons.wikimedia.org/wiki/File:%CE%91%CF%81%CF%87%CE%B1%CE%AF%CE%B1_%CE%93%CF%8C%CF%81%CF%84%CF%85%CE%BD%CE%B1_3495.jpg';
 
 function escape(value = '') {
   return String(value).replace(/[&<>"']/g, char => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[char]);
@@ -65,11 +65,11 @@ function cards(posts) {
 }
 
 function home(posts, popular, intro, newsletter) {
-  return '<section class="hero"><img fetchpriority="high" src="' + photo + '" alt=""><div class="wrap hero-copy">' +
+  return '<section class="hero"><img fetchpriority="high" src="' + photo + '" alt="Ερείπια της αρχαίας Γόρτυνας στην Αρκαδία"><div class="wrap hero-copy">' +
     '<p class="eyebrow">Gortynias Historia</p><h1>' + title + '</h1><p>' + subtitle + '</p>' +
     '<p class="motto">Ένας τόπος, αιώνες ιστορίας, ανεξίτηλη μνήμη.</p><a class="button" href="#sections">Εξερευνήστε την εγκυκλοπαίδεια</a></div>' +
-    '<a class="credit" href="' + photoSource + '">Δημητσάνα · Thanasoulas10 · CC0</a></section>' +
-    '<div class="wrap page"><p class="intro">' + escape(intro || 'Η Δημητσάνα, έδρα του Δήμου Γορτυνίας, και τα χωριά της περιοχής μέσα από ιστορικά τεκμήρια, τοπικές αφηγήσεις και λογοτεχνία.') + '</p>' +
+    '<div class="credit"><a href="' + photoSource + '">Αρχαία Γόρτυνα Αρκαδίας · C messier</a> <a href="https://creativecommons.org/licenses/by-sa/4.0/">CC BY-SA 4.0</a> · περικοπή προβολής</div></section>' +
+    '<div class="wrap page"><p class="intro">' + escape(intro || 'Η ιστορική Γορτυνία της Αρκαδίας πήρε το όνομά της από την αρχαία Γόρτυνα, κοντά στον Λούσιο. Το αρχείο συγκεντρώνει ιστορικά τεκμήρια, τοπικές αφηγήσεις και λογοτεχνία από την περιοχή.') + '</p><p><a href="https://5a.arch.ntua.gr/project/1193/1688">Πηγή για την ονομασία της Γορτυνίας</a></p>' +
     '<section id="sections"><h2>Θεματικές ενότητες</h2><ul class="topics">' + Object.entries(sections).map(([key,label]) =>
       '<li><a href="/section/' + key + '">' + escape(label) + '</a></li>').join('') + '</ul></section>' +
     '<section><h2>Πρόσφατες καταχωρίσεις</h2>' + cards(posts) + '</section>' +

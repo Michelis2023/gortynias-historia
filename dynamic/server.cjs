@@ -1,7 +1,7 @@
 'use strict';
 
 const { createServer } = require('node:http');
-const { createHash, randomBytes, timingSafeEqual } = require('node:crypto');
+const { createHash, createHmac, randomBytes, timingSafeEqual } = require('node:crypto');
 const { mkdtempSync, readFileSync } = require('node:fs');
 const { join } = require('node:path');
 const { backup } = require('node:sqlite');
@@ -71,7 +71,7 @@ function send(res, status, type, body, extra = {}) {
     'X-Content-Type-Options': 'nosniff',
     'Referrer-Policy': 'strict-origin-when-cross-origin',
     'X-Frame-Options': 'DENY',
-    'Content-Security-Policy': "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' https://upload.wikimedia.org; frame-src https://www.youtube-nocookie.com https://www.openstreetmap.org; object-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'",
+    'Content-Security-Policy': "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' https://upload.wikimedia.org https://thumb.wikimedia.org; frame-src https://www.youtube-nocookie.com https://www.openstreetmap.org; object-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'",
     'Cache-Control': 'no-store',
     ...(secure ? { 'Strict-Transport-Security': 'max-age=31536000' } : {}),
     ...extra,
@@ -91,9 +91,13 @@ function cookieValue(value, seconds) {
   return cookie + '=' + value + '; Max-Age=' + seconds + '; Path=/; HttpOnly; SameSite=Strict' + (secure ? '; Secure' : '');
 }
 
+function sessionKey(value) {
+  return value.startsWith('v2.') ? createHmac('sha256', secret).update(value).digest('hex') : hash(value);
+}
+
 function session(req) {
   const value = (req.headers.cookie || '').split(/;\s*/).find(part => part.startsWith(cookie + '='))?.slice(cookie.length + 1);
-  return value && db.prepare('SELECT id FROM sessions WHERE id=? AND expires>?').get(hash(value), Date.now())?.id;
+  return value && db.prepare('SELECT id FROM sessions WHERE id=? AND expires>?').get(sessionKey(value), Date.now())?.id;
 }
 
 async function read(req, limit) {
@@ -200,14 +204,16 @@ async function admin(req, res, path, method) {
     if (secret.length < 24 || !same(str(data, 'password', 300), secret)) fail(401, 'Ο κωδικός δεν έγινε δεκτός.');
     if (sessionId) db.prepare('DELETE FROM sessions WHERE id=?').run(sessionId);
     db.prepare('DELETE FROM sessions WHERE expires<=?').run(Date.now());
-    const key = randomBytes(32).toString('hex');
-    db.prepare('INSERT INTO sessions VALUES(?,?)').run(hash(key), Date.now() + 21600000);
-    return redirect(res, '/admin', { 'Set-Cookie': cookieValue(key, 21600) });
+    const lifetime = data.get('remember') === 'yes' ? 90 * 24 * 3600 : 6 * 3600;
+    const key = 'v2.' + randomBytes(32).toString('hex');
+    db.prepare('INSERT INTO sessions VALUES(?,?)').run(sessionKey(key), Date.now() + lifetime * 1000);
+    return redirect(res, '/admin', { 'Set-Cookie': cookieValue(key, lifetime) });
   }
   if (!sessionId) {
     if (path !== '/admin' || method !== 'GET') fail(401, 'Απαιτείται σύνδεση διαχειριστή.');
     return html(res, '<div class="wrap page"><h1>Σύνδεση διαχειριστή</h1>' +
-      form('/admin/login', p.field('Κωδικός πρόσβασης', 'password', '', 'password', 'required autocomplete="current-password"'), 'Σύνδεση') + '</div>', meta);
+      form('/admin/login', p.field('Κωδικός πρόσβασης', 'password', '', 'password', 'required autocomplete="current-password"') +
+        '<label><input type="checkbox" name="remember" value="yes"> Να παραμείνω συνδεδεμένος σε αυτή τη συσκευή για 90 ημέρες</label>', 'Σύνδεση') + '</div>', meta);
   }
   if (path === '/admin' && method === 'GET') {
     const submissions = db.prepare('SELECT * FROM submissions').all();

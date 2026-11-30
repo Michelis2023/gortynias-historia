@@ -3,20 +3,20 @@ services:
     name: gortynias-historia
     runtime: node
     region: frankfurt
-    plan: starter
+    plan: free
     branch: dynamic-history-platform
     autoDeployTrigger: off
-    buildCommand: node --check dynamic/server.cjs && GORTYNIA_TEST_PRODUCTION=1 node --test dynamic/smoke.test.cjs
+    buildCommand: GORTYNIA_TEST_PRODUCTION=1 node --test dynamic/smoke.test.cjs dynamic/cloud-store.test.cjs
     startCommand: node dynamic/server.cjs
     healthCheckPath: /healthz
-    disk:
-      name: gortynia-data
-      mountPath: /var/data
-      sizeGB: 1
     envVars:
       - key: NODE_VERSION
         value: 24.16.0
-      - key: DATA_FILE
-        value: /var/data/gortynia.sqlite
+      - key: REQUIRE_DURABLE_CLOUD
+        value: "1"
       - key: ADMIN_PASSWORD
+        sync: false
+      - key: TURSO_DATABASE_URL
+        sync: false
+      - key: TURSO_AUTH_TOKEN
         sync: false

@@ -1,0 +1,142 @@
+'use strict';
+
+const { createHash } = require('node:crypto');
+const { backup } = require('node:sqlite');
+const { mkdir, readFile, writeFile, readdir, mkdtemp, rm } = require('node:fs/promises');
+const { dirname, join } = require('node:path');
+const { tmpdir } = require('node:os');
+
+const chunkSize = 256 * 1024;
+const maxSize = 128 * 1024 * 1024;
+const digest = bytes => createHash('sha256').update(bytes).digest('hex');
+
+function encode(value) {
+  if (Buffer.isBuffer(value)) return { type:'blob', base64:value.toString('base64') };
+  return typeof value === 'number' ? { type:'integer', value:String(value) } : { type:'text', value };
+}
+function decode(value) {
+  if (value.type === 'blob') return Buffer.from(value.base64, 'base64');
+  if (value.type === 'integer') return Number(value.value);
+  return value.value ?? null;
+}
+
+function cloudStore(uri, token, path, request = fetch) {
+  const url = new URL(uri.replace(/^libsql:/, 'https:'));
+  if (url.protocol !== 'https:' || url.username || url.password || url.search || url.hash) throw new Error('Invalid Turso database URL');
+  const endpoint = new URL('/v2/pipeline', url);
+  const key = { authorization:'Bearer ' + token, 'content-type':'application/json' };
+  const directory = join(dirname(path), 'snapshots');
+  const valid = /^(\d{13}\.sqlite|archive)$/;
+  let head = 0;
+  let previous = new Map();
+
+  function connect() {
+    let baton = null;
+    let target = endpoint;
+    return async (sql, args = []) => {
+      const requests = sql ? [{ type:'execute', stmt:{ sql, args:args.map(encode) } }] : [{ type:'close' }];
+      const response = await request(target, {
+        method:'POST', headers:key, redirect:'error',
+        body:JSON.stringify({ baton, requests }), signal:AbortSignal.timeout(12000),
+      });
+      if (!response.ok) throw new Error('Turso HTTP ' + response.status);
+      const body = await response.json();
+      baton = body.baton;
+      if (body.base_url) {
+        const next = new URL('/v2/pipeline', body.base_url);
+        if (next.protocol !== 'https:' || next.username || next.password || next.hostname !== endpoint.hostname) {
+          throw new Error('Unexpected Turso endpoint');
+        }
+        target = next;
+      }
+      if (!sql) return;
+      const result = body.results?.[0];
+      if (result?.type !== 'ok' || result.response?.type !== 'execute') throw new Error('Turso statement failed: ' + (result?.error?.code || 'UNKNOWN'));
+      const rows = result.response.result;
+      return { rows:rows.rows.map(row => row.map(decode)), changes:rows.affected_row_count };
+    };
+  }
+
+  async function transaction(begin, action) {
+    const sql = connect();
+    try {
+      await sql(begin);
+      const result = await action(sql);
+      await sql('COMMIT');
+      return result;
+    } catch (error) {
+      await sql('ROLLBACK').catch(() => {});
+      throw error;
+    } finally { await sql().catch(() => {}); }
+  }
+
+  async function restore() {
+    await mkdir(directory, { recursive:true, mode:0o700 });
+    const sql = connect();
+    try {
+      await sql('CREATE TABLE IF NOT EXISTS archive_head (id INTEGER PRIMARY KEY, generation INTEGER NOT NULL)');
+      await sql('INSERT OR IGNORE INTO archive_head VALUES(1,0)');
+      await sql('CREATE TABLE IF NOT EXISTS archive_chunks (file TEXT NOT NULL, part INTEGER NOT NULL, digest TEXT NOT NULL, payload BLOB NOT NULL, PRIMARY KEY(file,part))');
+    } finally { await sql().catch(() => {}); }
+    await transaction('BEGIN', async query => {
+      head = (await query('SELECT generation FROM archive_head WHERE id=1')).rows[0][0];
+      const manifest = (await query('SELECT file,part,digest,length(payload) FROM archive_chunks ORDER BY file,part')).rows;
+      if (manifest.reduce((n,row) => n + row[3],0) > maxSize) throw new Error('Cloud archive exceeds capacity');
+      const files = new Map();
+      for (const [file, part, hash, size] of manifest) {
+        if (!valid.test(file) || size <= 0 || size > chunkSize) throw new Error('Malformed archive manifest');
+        if (!files.has(file)) files.set(file, []);
+        if (part !== files.get(file).length) throw new Error('Non-contiguous archive parts');
+        const payload = (await query('SELECT payload FROM archive_chunks WHERE file=? AND part=?', [file,part])).rows[0]?.[0];
+        if (!Buffer.isBuffer(payload) || digest(payload) !== hash) throw new Error('Corrupt archive chunk');
+        files.get(file).push(payload);
+        previous.set(file + ':' + part, hash);
+      }
+      if (head && !files.has('archive')) throw new Error('Remote archive is missing its main database');
+      for (const [file, parts] of files) await writeFile(file === 'archive' ? path : join(directory,file), Buffer.concat(parts), { mode:0o600 });
+    });
+  }
+
+  async function persist(db) {
+    const scratch = await mkdtemp(join(tmpdir(), 'gortynia-cloud-'));
+    try {
+      const live = join(scratch,'archive.sqlite');
+      await backup(db,live);
+      const files = new Map([['archive', await readFile(live)]]);
+      for (const name of await readdir(directory)) {
+        if (/^\d{13}\.sqlite$/.test(name)) files.set(name,await readFile(join(directory,name)));
+      }
+      if ([...files.values()].reduce((sum,bytes) => sum + bytes.length,0) > maxSize) throw new Error('Cloud archive exceeds the configured 128 MiB limit');
+      const next = new Map();
+      const changed = [];
+      for (const [name, bytes] of files) {
+        for (let offset=0, part=0; offset<bytes.length; offset+=chunkSize, part++) {
+          const payload = bytes.subarray(offset, offset+chunkSize);
+          const hash = digest(payload);
+          const id = name + ':' + part;
+          next.set(id,hash);
+          if (previous.get(id) !== hash) changed.push([name,part,hash,payload]);
+        }
+      }
+      const removed = [...previous.keys()].filter(id => !next.has(id));
+      if (!changed.length && !removed.length) return;
+      await transaction('BEGIN IMMEDIATE', async sql => {
+        const lock = await sql('UPDATE archive_head SET generation=generation+1 WHERE id=1 AND generation=?', [head]);
+        if (lock.changes !== 1) throw new Error('A newer archive generation already exists');
+        for (const id of removed) {
+          const [file,part] = id.split(':');
+          await sql('DELETE FROM archive_chunks WHERE file=? AND part=?',[file,Number(part)]);
+        }
+        for (const row of changed) {
+          await sql('INSERT INTO archive_chunks VALUES(?,?,?,?) ON CONFLICT(file,part) DO UPDATE SET digest=excluded.digest,payload=excluded.payload',row);
+        }
+      });
+      head++;
+      previous = next;
+    } finally { await rm(scratch,{ recursive:true, force:true }); }
+  }
+
+  return { restore, persist, maxSize };
+}
+
+module.exports = { cloudStore };

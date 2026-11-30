@@ -2,36 +2,41 @@
 
 const { createServer } = require('node:http');
 const { createHash, randomBytes, timingSafeEqual } = require('node:crypto');
-const { readFileSync } = require('node:fs');
+const { mkdtempSync, readFileSync } = require('node:fs');
 const { join } = require('node:path');
 const { backup } = require('node:sqlite');
 const { tmpdir } = require('node:os');
 const { mkdtemp, readFile, rm } = require('node:fs/promises');
 const { openStore } = require('./store.cjs');
 const { solidGraphic, icon192, icon512 } = require('./graphics.cjs');
+const { cloudStore } = require('./cloud-store.cjs');
 const { snapshots } = require('./snapshots.cjs');
 const { sections, defaults, kinds } = require('./catalog.cjs');
 const p = require('./pages.cjs');
 
 const secret = process.env.ADMIN_PASSWORD || '';
 const secure = !!process.env.RENDER;
-if (secure && (secret.length < 24 || !process.env.DATA_FILE)) throw new Error('Set ADMIN_PASSWORD and persistent DATA_FILE');
+if (secure && (secret.length < 24 || (!process.env.DATA_FILE && !process.env.TURSO_DATABASE_URL))) throw new Error('Set ADMIN_PASSWORD and durable storage');
 const port = Number(process.env.PORT || 4173);
 const host = process.env.HOST || (secure ? '0.0.0.0' : '127.0.0.1');
 const publicUrl = new URL(process.env.PUBLIC_ORIGIN || process.env.RENDER_EXTERNAL_URL || 'http://localhost:' + port);
 if (secure && publicUrl.protocol !== 'https:') throw new Error('Render requires a public HTTPS origin');
 const origin = publicUrl.origin;
-const store = openStore(process.env.DATA_FILE || join(__dirname, 'data', 'gortynia.sqlite'));
-store.seed();
-store.correctCurrentProfile();
-const db = store.db;
-const copies = snapshots(db, process.env.DATA_FILE || join(__dirname, 'data', 'gortynia.sqlite'));
+const cloudEnabled = !!process.env.TURSO_DATABASE_URL || !!process.env.TURSO_AUTH_TOKEN;
+if (cloudEnabled && (!process.env.TURSO_DATABASE_URL || !process.env.TURSO_AUTH_TOKEN)) throw new Error('Set both Turso credentials');
+if (process.env.REQUIRE_DURABLE_CLOUD === '1' && !cloudEnabled) throw new Error('Turso is required for durable free hosting');
+const dataFile = cloudEnabled ? join(mkdtempSync(join(tmpdir(),'gortynia-live-')), 'archive.sqlite') :
+  process.env.DATA_FILE || join(__dirname,'data','gortynia.sqlite');
+const cloud = cloudEnabled ? cloudStore(process.env.TURSO_DATABASE_URL, process.env.TURSO_AUTH_TOKEN, dataFile) : null;
+let store, db, copies;
+let mutation = Promise.resolve();
+let cloudFailed = false;
+const pendingResponses = new WeakMap();
 function loadSections() {
   for (const [key, value] of Object.entries(defaults)) sections[key] = value;
   for (const key of Object.keys(sections)) if (!Object.hasOwn(defaults, key)) delete sections[key];
   for (const row of db.prepare("SELECT key,value FROM settings WHERE key LIKE 'category:%'").all()) sections[row.key.slice(9)] = row.value;
 }
-loadSections();
 const original = readFileSync(join(__dirname, '..', 'index.html'));
 const legacy = new Map([...original.toString().matchAll(/<section id="([^"]+)"[^>]*>([\s\S]*?)<\/section>/g)].map(match => {
   const html = match[2].replace(/<(\/?)([a-zA-Z0-9]+)(?:\s[^<>]*)?>/g, (tag, close, name) =>
@@ -55,6 +60,11 @@ function fail(status, message) {
 }
 
 function send(res, status, type, body, extra = {}) {
+  const pending = pendingResponses.get(res);
+  if (pending) {
+    pending.response = [status,type,body,extra];
+    return;
+  }
   res.writeHead(status, {
     'Content-Type': type,
     'Content-Length': Buffer.byteLength(body),
@@ -478,12 +488,55 @@ async function route(req, res) {
   fail(404, 'Η σελίδα δεν βρέθηκε.');
 }
 
-createServer((req, res) => {
-  route(req,res).catch(error => {
-    if (res.headersSent) return res.destroy();
-    if (!error.status) console.error(error);
-    const message = error.status ? error.message : 'Παρουσιάστηκε σφάλμα κατά την επεξεργασία.';
-    return html(res, '<div class="wrap page"><h1>' + p.escape(message) + '</h1><p><a href="/">Επιστροφή στην αρχική</a></p></div>',
-      { heading:'Σφάλμα', privatePage:true }, error.status || 500);
+async function handle(req, res) {
+  if (cloudFailed) fail(503, 'Η αποθήκευση ανακτάται. Δοκιμάστε ξανά σε λίγο.');
+  if (!cloud || req.method !== 'POST') {
+    if (cloud) await mutation;
+    if (cloudFailed) fail(503, 'Η αποθήκευση ανακτάται. Δοκιμάστε ξανά σε λίγο.');
+    return route(req,res);
+  }
+  const job = mutation.then(async () => {
+    if (cloudFailed) fail(503, 'Η αποθήκευση ανακτάται. Δοκιμάστε ξανά σε λίγο.');
+    const pending = {};
+    pendingResponses.set(res,pending);
+    try {
+      await route(req,res);
+      if (pending.response?.[0] < 400) {
+        try { await cloud.persist(db); }
+        catch (error) {
+          console.error('Durable storage write failed:',error.message);
+          cloudFailed = true;
+          setTimeout(() => process.exit(1),1000).unref();
+          fail(503, 'Η αποθήκευση δεν επιβεβαιώθηκε. Ελέγξτε την καταχώριση πριν ξαναδοκιμάσετε.');
+        }
+      }
+    } finally { pendingResponses.delete(res); }
+    send(res,...pending.response);
   });
-}).listen(port, host, () => console.log('Gortynias Historia listening on port ' + port));
+  mutation = job.catch(() => {});
+  return job;
+}
+
+async function start() {
+  if (cloud) await cloud.restore();
+  store = openStore(dataFile);
+  store.seed();
+  store.correctCurrentProfile();
+  db = store.db;
+  copies = snapshots(db,dataFile);
+  loadSections();
+  if (cloud) await cloud.persist(db);
+  createServer((req,res) => {
+    handle(req,res).catch(error => {
+      if (res.headersSent) return res.destroy();
+      if (!error.status) console.error(error);
+      const message = error.status ? error.message : 'Παρουσιάστηκε σφάλμα κατά την επεξεργασία.';
+      return html(res, '<div class="wrap page"><h1>' + p.escape(message) + '</h1><p><a href="/">Επιστροφή στην αρχική</a></p></div>',
+        { heading:'Σφάλμα', privatePage:true }, error.status || 500);
+    });
+  }).listen(port,host,() => console.log('Gortynias Historia listening on port ' + port));
+}
+start().catch(error => {
+  console.error('Archive startup failed:',error.message);
+  process.exitCode = 1;
+});

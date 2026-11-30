@@ -5,6 +5,7 @@ const defaults = Object.freeze({
   villages: 'Χωριά και οικισμοί',
   memories: 'Ιστορίες και αναμνήσεις',
   literature: 'Διηγήματα και λογοτεχνία',
+  essays: 'Δοκίμια',
   folklore: 'Λαογραφία και πολιτισμός',
   people: 'Ιστορικές προσωπικότητες',
   archive: 'Ιστορικό αρχείο',
@@ -26,6 +27,7 @@ const kinds = Object.freeze({
   testimony: 'Προφορική μαρτυρία',
   tradition: 'Προφορική παράδοση',
   literature: 'Λογοτεχνία',
+  essay: 'Δοκίμιο',
   contemporary: 'Σύγχρονη καταγραφή',
 });
 

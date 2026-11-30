@@ -62,7 +62,16 @@ test('public archive and end-to-end editorial workflow', { timeout:15000 }, asyn
   assert.equal(health.headers.has('strict-transport-security'), production);
   const home = await (await get('/')).text();
   assert.match(home, /Ψηφιακή Εγκυκλοπαίδεια/);
-  assert.equal([...home.matchAll(/<li><a href="\/section\//g)].length, 15);
+  assert.equal([...home.matchAll(/<li><a href="\/section\//g)].length, 16);
+  assert.match(home, /href="\/section\/essays">Δοκίμια/);
+  const essays = await (await get('/section/essays')).text();
+  for (const slug of ['i-gortunia-sto-perasma-ton-aionon', 'i-gortunia-os-fylakas-thriskeftikon-paradoseon']) {
+    assert.ok(essays.includes('href="/posts/' + slug + '"'), slug);
+    const essay = await (await get('/posts/' + slug)).text();
+    assert.match(essay, /Γράφει ο Μιχαήλ Σωτηρίου Μιχαλακόπουλος/);
+    assert.match(essay, /property="og:description"/);
+    assert.ok(essay.includes('/meletemata-istoria-politismos/blob/main/' + slug + '.html'), slug);
+  }
   for (const [path, destination] of [['/original', '/section/archive'], ['/index.html', '/']]) {
     const formerAddress = await fetch(origin + path, { redirect:'manual' });
     assert.equal(formerAddress.status,308);

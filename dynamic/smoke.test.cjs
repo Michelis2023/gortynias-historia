@@ -69,6 +69,26 @@ test('public archive and end-to-end editorial workflow', { timeout:15000 }, asyn
   assert.match(home, /Ανακαλύψτε τη Γορτυνία<\/h2>/);
   assert.equal([...home.matchAll(/class="feature-link"/g)].length,4);
   assert.match(home, /Πρόσφατες δημοσιεύσεις/);
+  assert.match(home, /Έμπνευση και δημιουργία <strong>Μιχαήλ Σωτηρίου Μιχαλακόπουλος<\/strong>/);
+  assert.match(home, /<a class="brand" href="\/"><img src="\/icons\/192.png/);
+  const socialBrand = await get('/images/gortynia-share.png');
+  assert.equal(socialBrand.headers.get('content-type'), 'image/png');
+  const socialBrandBytes = Buffer.from(await socialBrand.arrayBuffer());
+  assert.equal(socialBrandBytes.readUInt32BE(16), 1200);
+  assert.equal(socialBrandBytes.readUInt32BE(20), 630);
+  for (const key of ['memories','literature','photos','testimonies','map']) {
+    assert.match(await (await get('/section/' + key)).text(), /<a href="\/posts\//);
+  }
+  const gallery = await (await get('/posts/fotothiki-tesseris-opseis-gortynias')).text();
+  assert.match(gallery, /class="archive-gallery"/);
+  assert.match(gallery, /Dimitsal/);
+  const map = await (await get('/section/map')).text();
+  assert.equal([...map.matchAll(/data-map-title=/g)].length, 3);
+  assert.match(await (await get('/posts/zatouna-vinteo-mousiki-mnimi')).text(), /data-youtube="xwNgVae6HNI"/);
+  const welcome = await (await get('/posts/kalos-irthate-sti-gortynia')).text();
+  assert.match(welcome, /class="byline">Γράφει ο Μιχαήλ Σωτηρίου Μιχαλακόπουλος/);
+  assert.match(welcome, /<a href="\/submit">στείλετε στο αρχείο<\/a>/);
+
   assert.match(home, /creativecommons\.org\/licenses\/by-sa\/4\.0/);
   const profile = await (await get('/posts/simera')).text();
   assert.match(profile, /7\.915/);

@@ -114,16 +114,15 @@ if (uploadForm) {
 
 if ('serviceWorker' in navigator && !location.pathname.startsWith('/admin')) navigator.serviceWorker.register('/service-worker.js').catch(() => {});
 
-const map = document.querySelector('[data-map]');
-map?.addEventListener('toggle', () => {
+document.querySelectorAll('[data-map]').forEach(map => map.addEventListener('toggle', () => {
   if (!map.open || map.querySelector('iframe')) return;
   const frame = document.createElement('iframe');
   frame.className = 'video';
-  frame.title = 'Διαδραστικός χάρτης Δημητσάνας';
+  frame.title = 'Διαδραστικός χάρτης: ' + map.dataset.mapTitle;
   frame.referrerPolicy = 'no-referrer';
-  frame.src = 'https://www.openstreetmap.org/export/embed.html?bbox=21.93%2C37.54%2C22.15%2C37.65&layer=mapnik&marker=37.59524%2C22.04025';
+  frame.src = map.dataset.map;
   map.append(frame);
-});
+}));
 
 document.querySelectorAll('[data-youtube]').forEach(video => video.addEventListener('toggle', () => {
   if (!video.open || video.querySelector('iframe')) return;

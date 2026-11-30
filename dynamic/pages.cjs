@@ -2,6 +2,9 @@
 
 const { sections, kinds } = require('./catalog.cjs');
 const title = 'Γορτυνία – Ιστορία, Μνήμη & Πολιτισμός';
+const projectCreator = 'Μιχαήλ Σωτηρίου Μιχαλακόπουλος';
+const welcomeSlug = 'kalos-irthate-sti-gortynia';
+const brandShare = '/images/gortynia-share.png';
 const subtitle = 'Ψηφιακή Εγκυκλοπαίδεια και Ιστορικό Αρχείο της Γορτυνίας';
 const photo = 'https://thumb.wikimedia.org/wikipedia/commons/thumb/3/31/%CE%91%CF%81%CF%87%CE%B1%CE%AF%CE%B1_%CE%93%CF%8C%CF%81%CF%84%CF%85%CE%BD%CE%B1_3495.jpg/1280px-%CE%91%CF%81%CF%87%CE%B1%CE%AF%CE%B1_%CE%93%CF%8C%CF%81%CF%84%CF%85%CE%BD%CE%B1_3495.jpg';
 const photoSource = 'https://commons.wikimedia.org/wiki/File:%CE%91%CF%81%CF%87%CE%B1%CE%AF%CE%B1_%CE%93%CF%8C%CF%81%CF%84%CF%85%CE%BD%CE%B1_3495.jpg';
@@ -11,7 +14,7 @@ function escape(value = '') {
 }
 
 function link(value = '') {
-  if (/^\/(?:media\/[a-f0-9]{32}|original(?:#[a-z0-9]+)?)$/.test(value)) return value;
+  if (/^\/(?:|submit|(?:posts|section)\/[a-z0-9-]{1,80}|media\/[a-f0-9]{32}|original(?:#[a-z0-9]+)?)$/.test(value)) return value;
   try {
     const url = new URL(value);
     if (['http:', 'https:'].includes(url.protocol)) return url.href;
@@ -55,31 +58,34 @@ function rich(value = '', sources = []) {
   }).join('');
 }
 
-function layout(content, { origin, path = '/', heading = '', description = subtitle, socialDescription = description, image = '/images/og-image.png', privatePage = false, schema } = {}) {
+function layout(content, { origin, path = '/', heading = '', description = subtitle, socialDescription = description, image = brandShare, privatePage = false, schema } = {}) {
   const pageTitle = heading ? heading + ' | ' + title : title;
   const canonical = origin + path;
   const imageUrl = new URL(image, origin).href;
   const tags = privatePage ? '<meta name="robots" content="noindex,nofollow">' :
     '<link rel="canonical" href="' + escape(canonical) + '"><meta name="description" content="' + escape(description) + '">' +
-    [['og:title',pageTitle],['og:description',socialDescription],['og:url',canonical],['og:image',imageUrl],['og:image:alt',pageTitle],['og:locale','el_GR'],['og:type',schema?.['@type'] === 'Article' ? 'article' : 'website']]
+    [['og:title',pageTitle],['og:description',socialDescription],['og:url',canonical],['og:image',imageUrl],['og:image:alt',pageTitle],['og:site_name','Gortynias Historia'],['og:locale','el_GR'],['og:type',schema?.['@type'] === 'Article' ? 'article' : 'website']]
+      .concat(image === brandShare ? [['og:image:width','1200'],['og:image:height','630']] : [])
       .map(([name,value]) => '<meta property="' + name + '" content="' + escape(value) + '">').join('') +
     '<meta name="twitter:card" content="summary_large_image"><meta name="twitter:title" content="' + escape(pageTitle) +
     '"><meta name="twitter:description" content="' + escape(socialDescription) + '"><meta name="twitter:image" content="' + escape(imageUrl) + '">';
   const structured = schema ? '<script type="application/ld+json">' + JSON.stringify(schema).replace(/</g, '\\u003c') + '</script>' : '';
   return '<!doctype html><html lang="el"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">' +
     '<title>' + escape(pageTitle) + '</title>' + tags + structured +
-    '<link rel="stylesheet" href="/site.css"><link rel="manifest" href="/manifest.webmanifest"><link rel="icon" href="/icon.svg"><link rel="apple-touch-icon" href="/icons/192.png"><meta name="theme-color" content="#17372d">' +
+    '<link rel="stylesheet" href="/site.css"><link rel="manifest" href="/manifest.webmanifest"><link rel="icon" type="image/png" href="/icons/192.png?v=2"><link rel="apple-touch-icon" href="/icons/192.png?v=2"><meta name="theme-color" content="#17372d">' +
     '<link rel="alternate" type="application/rss+xml" href="/rss.xml"><script src="/site.js" defer></script></head><body>' +
-    '<a class="skip" href="#main">Μετάβαση στο περιεχόμενο</a><header class="top"><div class="wrap bar"><a class="brand" href="/">Γορτυνία<small>Gortynias Historia</small></a>' +
+    '<a class="skip" href="#main">Μετάβαση στο περιεχόμενο</a><header class="top"><div class="wrap bar"><a class="brand" href="/"><img src="/icons/192.png?v=2" width="46" height="46" alt=""><span>Γορτυνία<small>Gortynias Historia</small></span></a>' +
     '<nav aria-label="Κεντρική πλοήγηση"><a href="/">Αρχική</a><a href="/section/history">Ιστορία</a><a href="/section/villages">Χωριά</a><a href="/section/memories">Αφηγήσεις</a><a href="/section/archive">Αρχείο</a><a href="/search">Αναζήτηση</a></nav>' +
     '<button type="button" data-theme aria-label="Εναλλαγή φωτεινής και σκοτεινής εμφάνισης">◐</button></div></header>' +
-    '<main id="main">' + content + '</main><footer><div class="wrap bar"><span>Gortynias Historia</span><a href="/original">Αρχική έκδοση</a><a href="/rss.xml">RSS</a><a href="/privacy">Ιδιωτικότητα</a><a href="/submit">Στείλτε υλικό</a><a href="/admin">Διαχείριση</a></div></footer></body></html>';
+    '<main id="main">' + content + '</main><footer><div class="wrap bar"><span>Έμπνευση και δημιουργία <strong>' + escape(projectCreator) + '</strong></span><a href="/original">Αρχική έκδοση</a><a href="/rss.xml">RSS</a><a href="/privacy">Ιδιωτικότητα</a><a href="/submit">Στείλτε υλικό</a><a href="/admin">Διαχείριση</a></div></footer></body></html>';
 }
 
 function previewImage(post) {
   if (post.cover) return { src:'/media/' + post.cover, alt:post.coverAlt };
   const photo = post.media?.find(file => file.type.startsWith('image/'));
   if (photo) return { src:'/media/' + photo.id, alt:photo.label };
+  if (post.gallery?.length) return { src:post.gallery[0].src, alt:post.gallery[0].caption };
+  if (post.slug === welcomeSlug) return { src:brandShare, alt:'' };
   if (post.youtube) return { src:'https://i.ytimg.com/vi/' + post.youtube + '/hqdefault.jpg', alt:'' };
   return null;
 }
@@ -173,12 +179,14 @@ function latestPosts(posts) {
     '<article class="editorial-post">' + cardContent(post) + '</article>').join('') + '</div>';
 }
 
-function home(posts, popular, intro, newsletter) {
+function home(posts, popular, intro, newsletter, welcome, brandStory) {
   return '<section class="hero"><img fetchpriority="high" src="' + photo + '" alt="Ερείπια της αρχαίας Γόρτυνας στην Αρκαδία"><div class="wrap hero-copy">' +
     '<p class="eyebrow">Gortynias Historia</p><h1>Γορτυνία <span>Ιστορία · Μνήμη · Πολιτισμός</span></h1><p class="hero-subtitle">' + subtitle + '</p>' +
     '<p class="motto">Ένας τόπος, αιώνες ιστορίας, ανεξίτηλη μνήμη.</p><a class="button" href="#sections">Εξερευνήστε την εγκυκλοπαίδεια</a></div>' +
     '<div class="credit"><a href="' + photoSource + '">Αρχαία Γόρτυνα Αρκαδίας · C messier</a> <a href="https://creativecommons.org/licenses/by-sa/4.0/">CC BY-SA 4.0</a> · περικοπή προβολής</div></section>' +
     '<div class="wrap page"><p class="intro">' + escape(intro || 'Η ιστορική Γορτυνία της Αρκαδίας πήρε το όνομά της από την αρχαία Γόρτυνα, κοντά στον Λούσιο. Το αρχείο συγκεντρώνει ιστορικά τεκμήρια, τοπικές αφηγήσεις και λογοτεχνία από την περιοχή.') + '</p><p><a href="https://5a.arch.ntua.gr/project/1193/1688">Πηγή για την ονομασία της Γορτυνίας</a></p>' +
+    (welcome ? '<p class="welcome-link"><a href="/posts/' + welcomeSlug + '">' + escape(welcome.title) + '</a>' +
+      (brandStory ? ' <span>·</span> <a href="/posts/' + brandStory.slug + '">Το γεφύρι στο σήμα μας</a>' : '') + '</p>' : '') +
     '<section id="sections"><h2>Ανακαλύψτε τη Γορτυνία</h2>' + sectionHighlights() + '</section>' +
     '<section><h2>Πρόσφατες δημοσιεύσεις</h2>' + latestPosts(posts) + '</section>' +
     '<section><h2>Όλες οι θεματικές ενότητες</h2><ul class="topics">' + Object.entries(sections).map(([key,label]) =>
@@ -193,6 +201,7 @@ function article(post, oldHtml, related, origin, preview = false) {
   return '<article class="wrap reading"><p class="eyebrow"><a href="/section/' + post.category + '">' + escape(sections[post.category]) +
     '</a> · ' + kinds[post.kind] + '</p><h1>' + escape(post.title) + '</h1>' +
     (post.subtitle ? '<p class="article-subtitle">' + escape(post.subtitle) + '</p>' : '') +
+    (post.author ? '<p class="byline">Γράφει ο ' + escape(post.author) + '</p>' : '') +
     (post.summary ? '<p class="intro">'  + escape(post.summary) + '</p>' : '') +
     (preview ? '<p class="note">Ιδιωτική προεπισκόπηση</p>' : '') +
     (post.legacy ? '<p class="note">Μεταφορά από την αρχική έκδοση. Η τεκμηρίωση των επιμέρους ισχυρισμών εκκρεμεί.</p>' : '') +
@@ -201,6 +210,11 @@ function article(post, oldHtml, related, origin, preview = false) {
     (post.youtube ? '<p><a href="https://www.youtube.com/watch?v=' + post.youtube + '">Προβολή στο YouTube</a></p>' +
       '<details data-youtube="' + post.youtube + '"><summary>Φόρτωση βίντεο από το YouTube' +
       '<img class="youtube-preview" src="https://i.ytimg.com/vi/' + post.youtube + '/hqdefault.jpg" alt="" loading="lazy" referrerpolicy="no-referrer"></summary></details>' : '') +
+    (post.gallery?.length ? '<div class="archive-gallery">' + post.gallery.map(item => {
+      return '<figure><img loading="lazy" decoding="async" referrerpolicy="no-referrer" src="' + escape(item.src) +
+        '" alt="' + escape(item.caption) + '"><figcaption>' + escape(item.caption) +
+        (item.sourceUrl ? '<br><a href="' + escape(item.sourceUrl) + '">' + escape(item.credit) + '</a>' : '') + '</figcaption></figure>';
+    }).join('') + '</div>' : '') +
     (post.media || []).map(file => {
       const src = '/media/' + file.id;
       const label = escape(file.label);
@@ -216,6 +230,25 @@ function article(post, oldHtml, related, origin, preview = false) {
     (preview ? '' : '<div class="share"><button type="button" data-share>Κοινοποίηση</button><a href="https://www.facebook.com/sharer/sharer.php?u=' + url + '">Facebook</a>' +
       '<a href="fb-messenger://share/?link=' + url + '">Messenger</a><a href="viber://forward?text=' + url + '">Viber</a><a href="https://wa.me/?text=' + url + '">WhatsApp</a></div>') +
     (related.length ? '<section><h2>Σχετικές καταχωρίσεις</h2>' + cards(related) + '</section>' : '') + '</article>';
+}
+
+function historicalMap() {
+  const places = [
+    ['Στεμνίτσα', 37.55610, 22.08310, 'https://mapcarta.com/Stemnitsa'],
+    ['Δημητσάνα', 37.59524, 22.04025, 'https://www.geonames.org/263075/dimitsana.html'],
+    ['Λαγκάδια', 37.68186, 22.03002, 'https://www.geonames.org/258600/langadhia.html'],
+  ];
+  return '<p>Επιλέξτε έναν οικισμό για να τον δείτε στον χάρτη ή ανοίξτε τον επίσημο χάρτη του μονοπατιού.</p>' +
+    places.map(([name, lat, lon, source]) => {
+      const query = new URLSearchParams({
+        bbox:[lon - .025, lat - .016, lon + .025, lat + .016].map(value => value.toFixed(5)).join(','),
+        layer:'mapnik', marker:lat + ',' + lon,
+      });
+      const direct = 'https://www.openstreetmap.org/?mlat=' + lat + '&mlon=' + lon + '#map=15/' + lat + '/' + lon;
+      return '<details class="map" data-map="https://www.openstreetmap.org/export/embed.html?' + escape(query) +
+        '" data-map-title="' + name + '"><summary>' + name + '</summary><p><a href="' + escape(direct) +
+        '">Άνοιγμα στο OpenStreetMap</a> · <a href="' + source + '">Πηγή συντεταγμένων</a></p></details>';
+    }).join('') + '<p><a href="https://menalontrail.eu/xartes/">Επίσημοι χάρτες του Μονοπατιού του Μαινάλου</a></p>';
 }
 
 function field(label, name, value, type = 'text', extra = '') {
@@ -274,5 +307,5 @@ function edit(post, revisions, draftsOnly, uploadLimits) {
     '<p><a href="/admin/media" target="_blank" rel="noopener">Βιβλιοθήκη αρχείων και μεταφόρτωση</a></p></div>';
 }
 
-module.exports = { title, subtitle, escape, link, sourceReference, layout, cards, home, article, previewImage, previewCard, field, area, uploadForm, edit };
+module.exports = { title, subtitle, projectCreator, welcomeSlug, historicalMap, escape, link, sourceReference, layout, cards, home, article, previewImage, previewCard, field, area, uploadForm, edit };
 

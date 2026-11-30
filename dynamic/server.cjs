@@ -9,7 +9,7 @@ const { tmpdir } = require('node:os');
 const { mkdtemp, readFile, rm } = require('node:fs/promises');
 const { openStore } = require('./store.cjs');
 const { team, roles } = require('./team.cjs');
-const { solidGraphic, icon192, icon512 } = require('./graphics.cjs');
+const { solidGraphic } = require('./graphics.cjs');
 const { cloudStore } = require('./cloud-store.cjs');
 const { snapshots } = require('./snapshots.cjs');
 const { sections, defaults, kinds } = require('./catalog.cjs');
@@ -190,7 +190,7 @@ function validate(data, old) {
     slug, title, category, kind, status, publishAt: date ? new Date(date).toISOString() : new Date().toISOString(),
     subtitle: str(data, 'subtitle', 180), summary: str(data, 'summary', 320), body: str(data, 'body', 90000), sources,
     tags: [...new Set(str(data, 'tags', 1000).split(',').map(value => value.trim()).filter(Boolean))].slice(0, 24),
-    youtube, cover, coverAlt, media: files, legacy: data.has('legacy') ? old?.legacy : undefined, source: old?.source, imported: old?.imported,
+    youtube, cover, coverAlt, media: files, legacy: data.has('legacy') ? old?.legacy : undefined, source: old?.source, imported: old?.imported, author: old?.author, gallery: old?.gallery,
   };
 }
 
@@ -489,6 +489,9 @@ const assets = {
   '/site.js': ['site.js', 'text/javascript; charset=utf-8'],
   '/service-worker.js': ['service-worker.js', 'text/javascript; charset=utf-8'],
   '/icon.svg': ['icon.svg', 'image/svg+xml'],
+  '/icons/192.png': ['brand/icon-192.png', 'image/png'],
+  '/icons/512.png': ['brand/icon-512.png', 'image/png'],
+  '/images/gortynia-share.png': ['brand/social.png', 'image/png'],
   '/offline.html': ['offline.html', 'text/html; charset=utf-8'],
 };
 
@@ -510,7 +513,7 @@ function postPage(res, post, posts) {
     heading: post.title, description, path: canonical, image,
     socialDescription: post.subtitle && post.subtitle !== description ? post.subtitle + ' · ' + description : description,
     schema: { '@context':'https://schema.org', '@type':'Article', headline:post.title, description, ...(post.subtitle ? { alternativeHeadline:post.subtitle } : {}),
-      mainEntityOfPage:origin + canonical, image:new URL(image, origin).href, inLanguage:'el', ...((post.legacy || post.imported) ? {} : { datePublished:post.publishAt }) },
+      mainEntityOfPage:origin + canonical, image:new URL(image, origin).href, inLanguage:'el', ...(post.author ? { author:{ '@type':'Person', name:post.author } } : {}), ...((post.legacy || post.imported) ? {} : { datePublished:post.publishAt }) },
   });
 }
 
@@ -555,10 +558,9 @@ async function route(req, res, upload) {
   if (path === '/images/og-image.png') return send(res, 200, 'image/png', readFileSync(join(__dirname, '..', 'images', 'og-image.png')));
   if (path === '/manifest.webmanifest') return send(res, 200, 'application/manifest+json', JSON.stringify({
     id:'/', name:p.title, short_name:'Γορτυνία', lang:'el', start_url:'/', scope:'/', display:'standalone',
-    description:p.subtitle, background_color:'#f5f1e7', theme_color:'#17372d', icons:[192,512].map(size => ({ src:'/icons/' + size + '.png', sizes:size + 'x' + size, type:'image/png', purpose:'any' })),
+    description:p.subtitle, background_color:'#f5f1e7', theme_color:'#17372d', icons:[192,512].map(size => ({ src:'/icons/' + size + '.png?v=2', sizes:size + 'x' + size, type:'image/png', purpose:'any' })),
   }));
   const posts = store.list().filter(visible).sort((a,b) => b.publishAt.localeCompare(a.publishAt)).map(withTeaser);
-  if (path === '/icons/192.png' || path === '/icons/512.png') return send(res, 200, 'image/png', path.includes('192') ? icon192 : icon512, { 'Cache-Control':'public, max-age=86400' });
   const social = path.match(/^\/social\/([a-z0-9-]{1,80})\.png$/)?.[1];
   if (social) {
     const post = posts.find(item => item.slug === social);
@@ -590,13 +592,13 @@ async function route(req, res, upload) {
   if (path === '/') {
     const popular = db.prepare("SELECT slug,SUM(total) AS total FROM views WHERE day >= date('now','-30 days') GROUP BY slug ORDER BY total DESC LIMIT 20").all()
       .map(row => posts.find(post => post.slug === row.slug)).filter(Boolean).slice(0,3);
-    return html(res, p.home(posts.slice(0,6), popular, setting('intro'), p.link(setting('newsletter'))), { schema:{ '@context':'https://schema.org', '@type':'WebSite', name:p.title, alternateName:'Gortynias Historia', inLanguage:'el', url:origin } });
+    return html(res, p.home(posts.slice(0,6), popular, setting('intro'), p.link(setting('newsletter')), posts.find(post => post.slug === p.welcomeSlug), posts.find(post => post.slug === 'gefyri-karytainas-alfeios')), { schema:{ '@context':'https://schema.org', '@type':'WebSite', name:p.title, alternateName:'Gortynias Historia', inLanguage:'el', url:origin, creator:{ '@type':'Person', name:p.projectCreator } } });
   }
   const category = path.match(/^\/section\/([a-z0-9-]{1,40})$/)?.[1];
   if (category && Object.hasOwn(sections, category)) {
     const items = posts.filter(post => post.category === category);
     const extra = category === 'archive' ? '<p><a href="/original">Διαβάστε την αρχική έκδοση του ιστοτόπου</a></p>' :
-      category === 'map' ? '<details class="map" data-map><summary>Προβολή χάρτη OpenStreetMap</summary><p><a href="https://www.openstreetmap.org/?mlat=37.59524&amp;mlon=22.04025#map=14/37.59524/22.04025">Δημητσάνα στον OpenStreetMap</a> · <a href="https://www.geonames.org/263075/dimitsana.html">Πηγή συντεταγμένων</a></p></details>' : '';
+      category === 'map' ? p.historicalMap() : '';
     return html(res, '<section class="wrap page"><h1>' + p.escape(sections[category]) + '</h1>' + extra + p.cards(items) + '</section>', { path, heading:sections[category] });
   }
   const slug = path.match(/^\/posts\/([a-z0-9-]+)$/)?.[1];
@@ -614,7 +616,7 @@ async function route(req, res, upload) {
       '<p>Η ιστοσελίδα διατηρεί τοπικά την επιλογή φωτεινής ή σκοτεινής εμφάνισης. Η διαχείριση χρησιμοποιεί cookie σύνδεσης.</p>' +
       '<p>Οι προβολές άρθρων αθροίζονται ανά ημέρα χωρίς προφίλ αναγνώστη. Η καταμέτρηση παραλείπεται όταν ο φυλλομετρητής στέλνει σήμα Global Privacy Control ή Do Not Track.</p>' +
       '<p>Το κείμενο που στέλνετε μέσω της φόρμας παραμένει στη βάση μέχρι να εξεταστεί. Μην συμπεριλαμβάνετε στοιχεία επικοινωνίας ή ευαίσθητα δεδομένα.</p>' +
-      '<p>Η φωτογραφία της αρχικής φορτώνεται από το Wikimedia Commons. Οι μικρογραφίες βίντεο μπορεί να φορτώνονται από το YouTube. Η αναπαραγωγή και ο χάρτης OpenStreetMap ενεργοποιούνται όταν ανοίξετε την αντίστοιχη προβολή. Οι σύνδεσμοι κοινοποίησης και εγγραφής στο δελτίο οδηγούν σε εξωτερικές υπηρεσίες.</p></div>', { path, heading:'Ιδιωτικότητα' });
+      '<p>Οι φωτογραφίες της αρχικής και της ψηφιακής φωτοθήκης μπορεί να φορτώνονται από το Wikimedia Commons. Οι μικρογραφίες βίντεο μπορεί να φορτώνονται από το YouTube. Η αναπαραγωγή και ο χάρτης OpenStreetMap ενεργοποιούνται όταν ανοίξετε την αντίστοιχη προβολή. Οι σύνδεσμοι κοινοποίησης και εγγραφής στο δελτίο οδηγούν σε εξωτερικές υπηρεσίες.</p></div>', { path, heading:'Ιδιωτικότητα' });
   }
   if (path === '/search') {
     const query = (url.searchParams.get('q') || '').trim().slice(0,150);

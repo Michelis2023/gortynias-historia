@@ -8,6 +8,7 @@ const researchSeries = [
   ['gortynia-research-2026-11', require('./gortynia-research-2026-11.json')],
   ['gortynia-research-second-series', require('./gortynia-research-second-series.json')],
   ['gortynia-research-third-series', require('./gortynia-research-third-series.json')],
+  ['gortynia-research-fourth-series', require('./gortynia-research-fourth-series.json')],
 ];
 
 function openStore(path) {

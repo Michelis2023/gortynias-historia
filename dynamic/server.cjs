@@ -8,6 +8,7 @@ const { backup } = require('node:sqlite');
 const { tmpdir } = require('node:os');
 const { mkdtemp, readFile, rm } = require('node:fs/promises');
 const { openStore } = require('./store.cjs');
+const { solidGraphic, icon192, icon512 } = require('./graphics.cjs');
 const { snapshots } = require('./snapshots.cjs');
 const { sections, defaults, kinds } = require('./catalog.cjs');
 const p = require('./pages.cjs');
@@ -17,9 +18,12 @@ const secure = !!process.env.RENDER;
 if (secure && (secret.length < 24 || !process.env.DATA_FILE)) throw new Error('Set ADMIN_PASSWORD and persistent DATA_FILE');
 const port = Number(process.env.PORT || 4173);
 const host = process.env.HOST || (secure ? '0.0.0.0' : '127.0.0.1');
-const origin = new URL(process.env.PUBLIC_ORIGIN || process.env.RENDER_EXTERNAL_URL || 'http://localhost:' + port).origin;
+const publicUrl = new URL(process.env.PUBLIC_ORIGIN || process.env.RENDER_EXTERNAL_URL || 'http://localhost:' + port);
+if (secure && publicUrl.protocol !== 'https:') throw new Error('Render requires a public HTTPS origin');
+const origin = publicUrl.origin;
 const store = openStore(process.env.DATA_FILE || join(__dirname, 'data', 'gortynia.sqlite'));
 store.seed();
+store.correctCurrentProfile();
 const db = store.db;
 const copies = snapshots(db, process.env.DATA_FILE || join(__dirname, 'data', 'gortynia.sqlite'));
 function loadSections() {
@@ -36,6 +40,7 @@ const legacy = new Map([...original.toString().matchAll(/<section id="([^"]+)"[^
   return [match[1], html];
 }));
 
+const socialImages = new Map();
 const maxUpload = 16 * 1024 * 1024;
 const cookie = secure ? '__Host-gortynia' : 'gortynia';
 const token = () => randomBytes(16).toString('hex');
@@ -58,6 +63,7 @@ function send(res, status, type, body, extra = {}) {
     'X-Frame-Options': 'DENY',
     'Content-Security-Policy': "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' https://upload.wikimedia.org; frame-src https://www.youtube-nocookie.com https://www.openstreetmap.org; object-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'",
     'Cache-Control': 'no-store',
+    ...(secure ? { 'Strict-Transport-Security': 'max-age=31536000' } : {}),
     ...extra,
   });
   res.end(body);
@@ -134,7 +140,7 @@ function validate(data, old) {
     slug, title, category, kind, status, publishAt: date ? new Date(date).toISOString() : new Date().toISOString(),
     summary: str(data, 'summary', 320), body: str(data, 'body', 90000), sources,
     tags: [...new Set(str(data, 'tags', 1000).split(',').map(value => value.trim()).filter(Boolean))].slice(0, 24),
-    youtube, cover, coverAlt, media: files, legacy: data.has('legacy') ? old?.legacy : undefined, source: old?.source,
+    youtube, cover, coverAlt, media: files, legacy: data.has('legacy') ? old?.legacy : undefined, source: old?.source, imported: old?.imported,
   };
 }
 
@@ -338,11 +344,11 @@ const assets = {
 function postPage(res, post, posts) {
   const related = posts.filter(candidate => candidate.slug !== post.slug && candidate.category === post.category).slice(0,3);
   const canonical = '/posts/' + post.slug;
-  const image = post.cover ? '/media/' + post.cover : '/images/og-image.png';
+  const image = post.cover ? '/media/' + post.cover : '/social/' + post.slug + '.png';
   return html(res, p.article(post, legacy.get(post.legacy), related, origin), {
     heading: post.title, description: post.summary || p.subtitle, path: canonical, image,
     schema: { '@context':'https://schema.org', '@type':'Article', headline:post.title, description:post.summary || p.subtitle,
-      mainEntityOfPage:origin + canonical, image:origin + image, inLanguage:'el', ...(post.legacy ? {} : { datePublished:post.publishAt }) },
+      mainEntityOfPage:origin + canonical, image:origin + image, inLanguage:'el', ...((post.legacy || post.imported) ? {} : { datePublished:post.publishAt }) },
   });
 }
 
@@ -387,9 +393,20 @@ async function route(req, res) {
   if (path === '/images/og-image.png') return send(res, 200, 'image/png', readFileSync(join(__dirname, '..', 'images', 'og-image.png')));
   if (path === '/manifest.webmanifest') return send(res, 200, 'application/manifest+json', JSON.stringify({
     id:'/', name:p.title, short_name:'Γορτυνία', lang:'el', start_url:'/', scope:'/', display:'standalone',
-    background_color:'#f5f1e7', theme_color:'#17372d', icons:[{ src:'/icon.svg', sizes:'any', type:'image/svg+xml', purpose:'any' }],
+    description:p.subtitle, background_color:'#f5f1e7', theme_color:'#17372d', icons:[192,512].map(size => ({ src:'/icons/' + size + '.png', sizes:size + 'x' + size, type:'image/png', purpose:'any' })),
   }));
   const posts = store.list().filter(visible).sort((a,b) => b.publishAt.localeCompare(a.publishAt));
+  if (path === '/icons/192.png' || path === '/icons/512.png') return send(res, 200, 'image/png', path.includes('192') ? icon192 : icon512, { 'Cache-Control':'public, max-age=86400' });
+  const social = path.match(/^\/social\/([a-z0-9-]{1,80})\.png$/)?.[1];
+  if (social) {
+    const post = posts.find(item => item.slug === social);
+    if (!post) fail(404, 'Η καταχώριση δεν βρέθηκε.');
+    if (!socialImages.has(social)) {
+      if (socialImages.size >= 64) socialImages.delete(socialImages.keys().next().value);
+      socialImages.set(social, solidGraphic(1200,630,social));
+    }
+    return send(res, 200, 'image/png', socialImages.get(social), { 'Cache-Control':'public, max-age=3600' });
+  }
   const mediaMatch = path.match(/^\/media\/([a-f0-9]{32})$/);
   if (mediaMatch) {
     const id = mediaMatch[1];
@@ -429,6 +446,13 @@ async function route(req, res) {
     }
     return postPage(res, post, posts);
   }
+  if (path === '/privacy') {
+    return html(res, '<div class="wrap reading"><h1>Ιδιωτικότητα</h1>' +
+      '<p>Η ιστοσελίδα διατηρεί τοπικά την επιλογή φωτεινής ή σκοτεινής εμφάνισης. Η διαχείριση χρησιμοποιεί cookie σύνδεσης.</p>' +
+      '<p>Οι προβολές άρθρων αθροίζονται ανά ημέρα χωρίς προφίλ αναγνώστη. Η καταμέτρηση παραλείπεται όταν ο φυλλομετρητής στέλνει σήμα Global Privacy Control ή Do Not Track.</p>' +
+      '<p>Το κείμενο που στέλνετε μέσω της φόρμας παραμένει στη βάση μέχρι να εξεταστεί. Μην συμπεριλαμβάνετε στοιχεία επικοινωνίας ή ευαίσθητα δεδομένα.</p>' +
+      '<p>Η φωτογραφία της αρχικής φορτώνεται από το Wikimedia Commons. Το YouTube και το OpenStreetMap φορτώνονται αν ανοίξετε την αντίστοιχη προβολή. Οι σύνδεσμοι κοινοποίησης και εγγραφής στο δελτίο οδηγούν σε εξωτερικές υπηρεσίες.</p></div>', { path, heading:'Ιδιωτικότητα' });
+  }
   if (path === '/search') {
     const query = (url.searchParams.get('q') || '').trim().slice(0,150);
     return html(res, '<section class="wrap page"><h1>Αναζήτηση</h1><form class="form" action="/search">' +
@@ -440,13 +464,13 @@ async function route(req, res) {
       const address = p.escape(origin + '/posts/' + post.slug);
       return '<item><title>' + p.escape(post.title) + '</title><link>' + address + '</link><guid>' + address + '</guid>' +
         '<description>' + p.escape(post.summary || sections[post.category]) + '</description>' +
-        (post.legacy ? '' : '<pubDate>' + new Date(post.publishAt).toUTCString() + '</pubDate>') + '</item>';
+        ((post.legacy || post.imported) ? '' : '<pubDate>' + new Date(post.publishAt).toUTCString() + '</pubDate>') + '</item>';
     }).join('');
     return send(res, 200, 'application/rss+xml; charset=utf-8', '<?xml version="1.0" encoding="utf-8"?><rss version="2.0"><channel><title>' +
       p.escape(p.title) + '</title><link>' + p.escape(origin) + '</link><description>' + p.escape(p.subtitle) + '</description><language>el</language>' + entries + '</channel></rss>');
   }
   if (path === '/sitemap.xml') {
-    const paths = ['/', ...Object.keys(sections).map(key => '/section/' + key), ...posts.map(post => '/posts/' + post.slug)];
+    const paths = ['/', '/privacy', ...Object.keys(sections).map(key => '/section/' + key), ...posts.map(post => '/posts/' + post.slug)];
     return send(res, 200, 'application/xml; charset=utf-8', '<?xml version="1.0" encoding="utf-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">' +
       paths.map(value => '<url><loc>' + p.escape(origin + value) + '</loc></url>').join('') + '</urlset>');
   }

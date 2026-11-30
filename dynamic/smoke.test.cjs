@@ -17,10 +17,12 @@ test('public archive and end-to-end editorial workflow', { timeout:15000 }, asyn
   const port = socket.address().port;
   await new Promise(resolve => socket.close(resolve));
   const origin = 'http://127.0.0.1:' + port;
+  const production = process.env.GORTYNIA_TEST_PRODUCTION === '1';
+  const publicOrigin = production ? 'https://gortynia-test.onrender.com' : origin;
   const secret = 'strict-local-smoke-password-456';
   const serviceDirectory = await mkdtemp(join(tmpdir(), 'gortynia-snapshot-test-'));
   const server = spawn(process.execPath, [join(__dirname, 'server.cjs')], {
-    env:{ ...process.env, RENDER:'', HOST:'127.0.0.1', PORT:String(port), PUBLIC_ORIGIN:origin, DATA_FILE:join(serviceDirectory, 'archive.sqlite'), ADMIN_PASSWORD:secret },
+    env:{ ...process.env, RENDER:production ? 'true' : '', HOST:'127.0.0.1', PORT:String(port), PUBLIC_ORIGIN:publicOrigin, DATA_FILE:join(serviceDirectory, 'archive.sqlite'), ADMIN_PASSWORD:secret },
     stdio:['ignore','pipe','pipe'],
   });
   t.after(async () => {
@@ -38,29 +40,55 @@ test('public archive and end-to-end editorial workflow', { timeout:15000 }, asyn
   async function get(path, authenticated = false) {
     return fetch(origin + path, { headers: authenticated ? { cookie } : {} });
   }
-  async function post(path, body, authenticated = true, requestOrigin = origin) {
+  async function post(path, body, authenticated = true, requestOrigin = publicOrigin) {
     return fetch(origin + path, {
       method:'POST', redirect:'manual', body:new URLSearchParams(body),
       headers:{ origin:requestOrigin, ...(authenticated ? { cookie } : {}) },
     });
   }
-  assert.equal((await get('/healthz')).status, 200);
+  const health = await get('/healthz');
+  assert.equal(health.status, 200);
+  assert.equal(health.headers.has('strict-transport-security'), production);
   const home = await (await get('/')).text();
   assert.match(home, /Ψηφιακή Εγκυκλοπαίδεια/);
   assert.equal([...home.matchAll(/<li><a href="\/section\//g)].length, 15);
   assert.match(await (await get('/original')).text(), /id="eklogikoi"/);
   assert.match(await (await get('/posts/apografi1834')).text(), /<table>/);
+  const profile = await (await get('/posts/simera')).text();
+  assert.match(profile, /7\.915/);
+  assert.match(profile, /statistics\.gr/);
+  assert.doesNotMatch(profile, /~9\.000/);
+  assert.match(await (await get('/original')).text(), /~9\.000/);
+  assert.match(await (await get('/privacy')).text(), /Global Privacy Control/);
+  const manifest = await (await get('/manifest.webmanifest')).json();
+  for (const [i,size] of [192,512].entries()) {
+    assert.equal(manifest.icons[i].sizes, size + 'x' + size);
+    const icon = await get(manifest.icons[i].src);
+    assert.equal(icon.headers.get('content-type'),'image/png');
+    const bytes = Buffer.from(await icon.arrayBuffer());
+    assert.equal(bytes.readUInt32BE(16),size);
+    assert.equal(bytes.readUInt32BE(20),size);
+  }
+  const social = await get('/social/simera.png');
+  assert.equal(social.status,200);
+  const socialBytes = Buffer.from(await social.arrayBuffer());
+  assert.equal(socialBytes.readUInt32BE(16),1200);
+  assert.equal(socialBytes.readUInt32BE(20),630);
+  assert.notDeepEqual(socialBytes, Buffer.from(await (await get('/social/historia.png')).arrayBuffer()));
   assert.match(await (await get('/search?q=' + encodeURIComponent('απογραφη'))).text(), /\/posts\/apografi1834/);
   assert.equal((await get('/admin/backup')).status,401);
   assert.equal((await post('/admin/login', { password:secret }, false, 'https://example.com')).status,403);
   const login = await post('/admin/login', { password:secret }, false);
   assert.equal(login.status,303);
   assert.match(login.headers.get('set-cookie'), /HttpOnly; SameSite=Strict/);
+  assert.equal(login.headers.get('set-cookie').startsWith('__Host-'), production);
+  assert.equal(login.headers.get('set-cookie').endsWith('; Secure'), production);
   cookie = login.headers.get('set-cookie').split(';')[0];
   const draft = { slug:'smoke', title:'Δοκιμή', category:'memories', kind:'testimony', body:'**Μαρτυρία** <script>alert(1)</script>', status:'draft', version:'0' };
   assert.equal((await post('/admin/save', draft, false)).status,401);
   assert.equal((await post('/admin/save', draft)).status,303);
   assert.equal((await get('/posts/smoke')).status,404);
+  assert.equal((await get('/social/smoke.png')).status,404);
   const preview = await post('/admin/preview', draft);
   assert.match(await preview.text(), /<strong>Μαρτυρία<\/strong> &lt;script&gt;/);
   const scheduled = { ...draft, status:'published', publishAt:'2099-01-01T09:00:00+02:00', version:'1' };
@@ -68,13 +96,13 @@ test('public archive and end-to-end editorial workflow', { timeout:15000 }, asyn
   assert.equal((await get('/posts/smoke')).status,404);
   assert.doesNotMatch(await (await get('/sitemap.xml')).text(), /\/posts\/smoke/);
   assert.equal((await post('/admin/save', scheduled)).status,409);
-  const asset = await fetch(origin + '/admin/upload', { method:'POST', headers:{ origin, cookie, 'Content-Type':'image/png' },
+  const asset = await fetch(origin + '/admin/upload', { method:'POST', headers:{ origin:publicOrigin, cookie, 'Content-Type':'image/png' },
     body:Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aCJ0AAAAASUVORK5CYII=', 'base64') });
   assert.equal(asset.status,201);
   const id = await asset.text();
   assert.equal((await get('/media/' + id)).status,404);
   assert.equal((await get('/media/' + id, true)).status,200);
-  const bad = await fetch(origin + '/admin/upload', { method:'POST', headers:{ origin, cookie, 'Content-Type':'image/png' }, body:'<svg></svg>' });
+  const bad = await fetch(origin + '/admin/upload', { method:'POST', headers:{ origin:publicOrigin, cookie, 'Content-Type':'image/png' }, body:'<svg></svg>' });
   assert.equal(bad.status,415);
   assert.equal((await post('/admin/save', { ...scheduled, publishAt:'', version:'2', cover:id, coverAlt:'Δοκιμαστική φωτογραφία' })).status,303);
   const published = await get('/posts/smoke');

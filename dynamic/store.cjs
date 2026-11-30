@@ -66,8 +66,29 @@ function openStore(path) {
     });
   }
 
+  function correctCurrentProfile() {
+    const marker = 'source-review-simera-2021';
+    if (db.prepare('SELECT value FROM settings WHERE key=?').get(marker)) return;
+    const previous = get('simera');
+    if (previous?.version === 1 && previous.legacy === 'simera') {
+      const { slug, version, ...data } = previous;
+      save(slug, {
+        ...data, legacy: undefined,
+        summary: 'Η Δημητσάνα είναι η έδρα του Δήμου Γορτυνίας. Στην απογραφή του 2021 ο δήμος είχε 7.915 μόνιμους κατοίκους.',
+        body: 'Η Δημητσάνα είναι η έδρα του Δήμου Γορτυνίας. Η Ελληνική Στατιστική Αρχή κατέγραψε 7.915 μόνιμους κατοίκους στον δήμο το 2021, έναντι 10.109 το 2011.\n\nΣύμφωνα με το σχέδιο πολιτικής προστασίας του Δήμου Γορτυνίας, η διοικητική έκταση του δήμου είναι 1.054,34 τετραγωνικά χιλιόμετρα.',
+        sources: [
+          'https://www.statistics.gr/documents/20181/17286366/APOF_APOT_MON_DHM_KOIN.pdf',
+          'https://www.statistics.gr/documents/20181/18019778/Census2022_GR.pdf/6d3883f3-6449-18e1-8cb5-069c36f242e0',
+          'https://gortynia.gov.gr/wp-content/uploads/2025/07/Πολιτική-Προστασία-Βορέας-2.pdf',
+        ],
+        imported: true,
+      }, version);
+    }
+    db.prepare('INSERT OR IGNORE INTO settings VALUES(?,?)').run(marker,'1');
+  }
+
   return {
-    db, get, save, seed,
+    db, get, save, seed, correctCurrentProfile,
     list: () => db.prepare('SELECT * FROM posts ORDER BY slug').all().map(decode),
     revisions: slug => db.prepare('SELECT version FROM revisions WHERE slug=? ORDER BY version DESC').all(slug),
     revision: (slug, version) => {

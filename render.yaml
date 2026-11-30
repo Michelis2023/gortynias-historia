@@ -6,7 +6,7 @@ services:
     plan: starter
     branch: dynamic-history-platform
     autoDeployTrigger: off
-    buildCommand: node --check dynamic/server.cjs && node --test dynamic/smoke.test.cjs
+    buildCommand: node --check dynamic/server.cjs && GORTYNIA_TEST_PRODUCTION=1 node --test dynamic/smoke.test.cjs
     startCommand: node dynamic/server.cjs
     healthCheckPath: /healthz
     disk:

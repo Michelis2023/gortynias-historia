@@ -69,3 +69,14 @@ map?.addEventListener('toggle', () => {
   frame.src = 'https://www.openstreetmap.org/export/embed.html?bbox=21.93%2C37.54%2C22.15%2C37.65&layer=mapnik&marker=37.59524%2C22.04025';
   map.append(frame);
 });
+
+document.querySelectorAll('[data-youtube]').forEach(video => video.addEventListener('toggle', () => {
+  if (!video.open || video.querySelector('iframe')) return;
+  const frame = document.createElement('iframe');
+  frame.className = 'video';
+  frame.title = 'Βίντεο YouTube';
+  frame.referrerPolicy = 'strict-origin-when-cross-origin';
+  frame.src = 'https://www.youtube-nocookie.com/embed/' + video.dataset.youtube;
+  frame.allowFullscreen = true;
+  video.append(frame);
+}));

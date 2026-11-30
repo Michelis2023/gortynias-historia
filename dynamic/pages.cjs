@@ -42,18 +42,18 @@ function layout(content, { origin, path = '/', heading = '', description = subti
   const imageUrl = new URL(image, origin).href;
   const tags = privatePage ? '<meta name="robots" content="noindex,nofollow">' :
     '<link rel="canonical" href="' + escape(canonical) + '"><meta name="description" content="' + escape(description) + '">' +
-    [['og:title',pageTitle],['og:description',description],['og:url',canonical],['og:image',imageUrl],['og:locale','el_GR'],['og:type',schema?.['@type'] === 'Article' ? 'article' : 'website']]
+    [['og:title',pageTitle],['og:description',description],['og:url',canonical],['og:image',imageUrl],['og:image:alt',pageTitle],['og:locale','el_GR'],['og:type',schema?.['@type'] === 'Article' ? 'article' : 'website']]
       .map(([name,value]) => '<meta property="' + name + '" content="' + escape(value) + '">').join('') +
-    '<meta name="twitter:card" content="summary_large_image">';
+    '<meta name="twitter:card" content="summary_large_image"><meta name="twitter:image" content="' + escape(imageUrl) + '">';
   const structured = schema ? '<script type="application/ld+json">' + JSON.stringify(schema).replace(/</g, '\\u003c') + '</script>' : '';
   return '<!doctype html><html lang="el"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">' +
     '<title>' + escape(pageTitle) + '</title>' + tags + structured +
-    '<link rel="stylesheet" href="/site.css"><link rel="manifest" href="/manifest.webmanifest"><meta name="theme-color" content="#17372d">' +
+    '<link rel="stylesheet" href="/site.css"><link rel="manifest" href="/manifest.webmanifest"><link rel="icon" href="/icon.svg"><link rel="apple-touch-icon" href="/icons/192.png"><meta name="theme-color" content="#17372d">' +
     '<link rel="alternate" type="application/rss+xml" href="/rss.xml"><script src="/site.js" defer></script></head><body>' +
     '<a class="skip" href="#main">Μετάβαση στο περιεχόμενο</a><header class="top"><div class="wrap bar"><a class="brand" href="/">Γορτυνία<small>Gortynias Historia</small></a>' +
     '<nav aria-label="Κεντρική πλοήγηση"><a href="/#sections">Ενότητες</a><a href="/section/archive">Αρχείο</a><a href="/search">Αναζήτηση</a></nav>' +
     '<button type="button" data-theme aria-label="Εναλλαγή φωτεινής και σκοτεινής εμφάνισης">◐</button></div></header>' +
-    '<main id="main">' + content + '</main><footer><div class="wrap bar"><span>Gortynias Historia</span><a href="/original">Αρχική έκδοση</a><a href="/rss.xml">RSS</a><a href="/submit">Στείλτε υλικό</a><a href="/admin">Διαχείριση</a></div></footer></body></html>';
+    '<main id="main">' + content + '</main><footer><div class="wrap bar"><span>Gortynias Historia</span><a href="/original">Αρχική έκδοση</a><a href="/rss.xml">RSS</a><a href="/privacy">Ιδιωτικότητα</a><a href="/submit">Στείλτε υλικό</a><a href="/admin">Διαχείριση</a></div></footer></body></html>';
 }
 
 function cards(posts) {
@@ -88,7 +88,7 @@ function article(post, oldHtml, related, origin, preview = false) {
     (post.cover ? '<img class="cover" src="/media/' + post.cover + '" alt="' + escape(post.coverAlt) + '">' : '') +
     (oldHtml ? '<div class="legacy">' + oldHtml + '</div>' : '') + rich(post.body) +
     (post.youtube ? '<p><a href="https://www.youtube.com/watch?v=' + post.youtube + '">Προβολή στο YouTube</a></p>' +
-      '<iframe class="video" loading="lazy" title="Βίντεο YouTube" src="https://www.youtube-nocookie.com/embed/' + post.youtube + '" allowfullscreen></iframe>' : '') +
+      '<details data-youtube="' + post.youtube + '"><summary>Φόρτωση βίντεο από το YouTube</summary></details>' : '') +
     (post.media || []).map(file => {
       const src = '/media/' + file.id;
       const label = escape(file.label);

@@ -1,0 +1,80 @@
+'use strict';
+
+const { DatabaseSync } = require('node:sqlite');
+const { mkdirSync, readFileSync } = require('node:fs');
+const { dirname, join } = require('node:path');
+const { legacy } = require('./catalog.cjs');
+
+function openStore(path) {
+  if (path !== ':memory:') mkdirSync(dirname(path), { recursive: true });
+  const db = new DatabaseSync(path);
+  db.exec('PRAGMA journal_mode=WAL; PRAGMA foreign_keys=ON; PRAGMA busy_timeout=5000;');
+  db.exec(
+    'CREATE TABLE IF NOT EXISTS posts (slug TEXT PRIMARY KEY, data TEXT NOT NULL, version INTEGER NOT NULL);' +
+    'CREATE TABLE IF NOT EXISTS revisions (slug TEXT NOT NULL REFERENCES posts(slug), version INTEGER NOT NULL, data TEXT NOT NULL, PRIMARY KEY(slug,version));' +
+    'CREATE TABLE IF NOT EXISTS media (id TEXT PRIMARY KEY, type TEXT NOT NULL, data BLOB NOT NULL);' +
+    'CREATE TABLE IF NOT EXISTS sessions (id TEXT PRIMARY KEY, expires INTEGER NOT NULL);' +
+    'CREATE TABLE IF NOT EXISTS logins (address TEXT PRIMARY KEY, attempts INTEGER NOT NULL, reset INTEGER NOT NULL);' +
+    'CREATE TABLE IF NOT EXISTS views (slug TEXT NOT NULL REFERENCES posts(slug), day TEXT NOT NULL, total INTEGER NOT NULL, PRIMARY KEY(slug,day));' +
+    'CREATE TABLE IF NOT EXISTS settings (key TEXT PRIMARY KEY, value TEXT NOT NULL);' +
+    'CREATE TABLE IF NOT EXISTS submissions (id TEXT PRIMARY KEY, data TEXT NOT NULL);'
+  );
+
+  function transaction(action) {
+    db.exec('BEGIN IMMEDIATE');
+    try {
+      const result = action();
+      db.exec('COMMIT');
+      return result;
+    } catch (error) {
+      db.exec('ROLLBACK');
+      throw error;
+    }
+  }
+
+  function decode(row) {
+    return row && { ...JSON.parse(row.data), slug: row.slug, version: row.version };
+  }
+
+  function get(slug) {
+    return decode(db.prepare('SELECT * FROM posts WHERE slug=?').get(slug));
+  }
+
+  function save(slug, data, expected) {
+    return transaction(() => {
+      const version = get(slug)?.version ?? 0;
+      if (expected !== version) throw Object.assign(new Error('Η καταχώριση έχει ήδη αλλάξει. Φορτώστε την ξανά.'), { status: 409 });
+      const raw = JSON.stringify(data);
+      db.prepare('INSERT INTO posts VALUES(?,?,?) ON CONFLICT(slug) DO UPDATE SET data=excluded.data,version=excluded.version').run(slug, raw, version + 1);
+      db.prepare('INSERT INTO revisions VALUES(?,?,?)').run(slug, version + 1, raw);
+      return get(slug);
+    });
+  }
+
+  function seed() {
+    if (db.prepare("SELECT value FROM settings WHERE key='legacy-imported'").get()) return;
+    const original = readFileSync(join(__dirname, '..', 'index.html'), 'utf8');
+    const extracts = new Map([...original.matchAll(/<section id="([^"]+)"[^>]*>([\s\S]*?)<\/section>/g)].map(match => [match[1], match[2]]));
+    transaction(() => {
+      for (const [slug, category, title, kind] of legacy) {
+        if (!extracts.has(slug)) throw new Error('Missing legacy section ' + slug);
+        const data = JSON.stringify({ title, category, kind, status: 'published', publishAt: '1970-01-01T00:00:00.000Z', body: '', source: '/original#' + slug, legacy: slug });
+        db.prepare('INSERT OR IGNORE INTO posts VALUES(?,?,1)').run(slug, data);
+        db.prepare('INSERT OR IGNORE INTO revisions VALUES(?,1,?)').run(slug, data);
+      }
+      db.prepare("INSERT INTO settings VALUES('legacy-imported','1')").run();
+    });
+  }
+
+  return {
+    db, get, save, seed,
+    list: () => db.prepare('SELECT * FROM posts ORDER BY slug').all().map(decode),
+    revisions: slug => db.prepare('SELECT version FROM revisions WHERE slug=? ORDER BY version DESC').all(slug),
+    revision: (slug, version) => {
+      const row = db.prepare('SELECT data FROM revisions WHERE slug=? AND version=?').get(slug, version);
+      return row && JSON.parse(row.data);
+    },
+  };
+}
+
+module.exports = { openStore };

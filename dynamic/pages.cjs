@@ -1,0 +1,150 @@
+'use strict';
+
+const { sections, kinds } = require('./catalog.cjs');
+const title = 'Γορτυνία – Ιστορία, Μνήμη & Πολιτισμός';
+const subtitle = 'Ψηφιακή Εγκυκλοπαίδεια και Ιστορικό Αρχείο της Γορτυνίας';
+const photo = 'https://upload.wikimedia.org/wikipedia/commons/thumb/3/3e/DimitsanaArkadiasPanoramicView.jpg/1280px-DimitsanaArkadiasPanoramicView.jpg';
+const photoSource = 'https://commons.wikimedia.org/wiki/File:DimitsanaArkadiasPanoramicView.jpg';
+
+function escape(value = '') {
+  return String(value).replace(/[&<>"']/g, char => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[char]);
+}
+
+function link(value = '') {
+  if (/^\/(?:media\/[a-f0-9]{32}|original(?:#[a-z0-9]+)?)$/.test(value)) return value;
+  try {
+    const url = new URL(value);
+    if (['http:', 'https:'].includes(url.protocol)) return url.href;
+  } catch {}
+  return '';
+}
+
+function rich(value = '') {
+  function inline(text) {
+    return escape(text)
+      .replace(/\*\*([^*\n]+)\*\*/g, '<strong>$1</strong>')
+      .replace(/_([^_\n]+)_/g, '<em>$1</em>');
+  }
+  return value.split(/\r?\n\s*\r?\n/).map(block => {
+    const lines = block.split(/\r?\n/);
+    if (lines.every(line => line.startsWith('- '))) {
+      return '<ul>' + lines.map(line => '<li>' + inline(line.slice(2)) + '</li>').join('') + '</ul>';
+    }
+    if (lines.length === 1 && block.startsWith('## ')) return '<h2>' + inline(block.slice(3)) + '</h2>';
+    if (lines.length === 1 && block.startsWith('> ')) return '<blockquote>' + inline(block.slice(2)) + '</blockquote>';
+    return '<p>' + lines.map(inline).join('<br>') + '</p>';
+  }).join('');
+}
+
+function layout(content, { origin, path = '/', heading = '', description = subtitle, image = '/images/og-image.png', privatePage = false, schema } = {}) {
+  const pageTitle = heading ? heading + ' | ' + title : title;
+  const canonical = origin + path;
+  const imageUrl = new URL(image, origin).href;
+  const tags = privatePage ? '<meta name="robots" content="noindex,nofollow">' :
+    '<link rel="canonical" href="' + escape(canonical) + '"><meta name="description" content="' + escape(description) + '">' +
+    [['og:title',pageTitle],['og:description',description],['og:url',canonical],['og:image',imageUrl],['og:locale','el_GR'],['og:type',schema?.['@type'] === 'Article' ? 'article' : 'website']]
+      .map(([name,value]) => '<meta property="' + name + '" content="' + escape(value) + '">').join('') +
+    '<meta name="twitter:card" content="summary_large_image">';
+  const structured = schema ? '<script type="application/ld+json">' + JSON.stringify(schema).replace(/</g, '\\u003c') + '</script>' : '';
+  return '<!doctype html><html lang="el"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">' +
+    '<title>' + escape(pageTitle) + '</title>' + tags + structured +
+    '<link rel="stylesheet" href="/site.css"><link rel="manifest" href="/manifest.webmanifest"><meta name="theme-color" content="#17372d">' +
+    '<link rel="alternate" type="application/rss+xml" href="/rss.xml"><script src="/site.js" defer></script></head><body>' +
+    '<a class="skip" href="#main">Μετάβαση στο περιεχόμενο</a><header class="top"><div class="wrap bar"><a class="brand" href="/">Γορτυνία<small>Gortynias Historia</small></a>' +
+    '<nav aria-label="Κεντρική πλοήγηση"><a href="/#sections">Ενότητες</a><a href="/section/archive">Αρχείο</a><a href="/search">Αναζήτηση</a></nav>' +
+    '<button type="button" data-theme aria-label="Εναλλαγή φωτεινής και σκοτεινής εμφάνισης">◐</button></div></header>' +
+    '<main id="main">' + content + '</main><footer><div class="wrap bar"><span>Gortynias Historia</span><a href="/original">Αρχική έκδοση</a><a href="/rss.xml">RSS</a><a href="/submit">Στείλτε υλικό</a><a href="/admin">Διαχείριση</a></div></footer></body></html>';
+}
+
+function cards(posts) {
+  if (!posts.length) return '<p>Δεν υπάρχουν ακόμη δημοσιευμένες καταχωρίσεις.</p>';
+  return '<div class="grid">' + posts.map(post =>
+    '<article class="card"><span class="eyebrow">' + escape(sections[post.category]) + '</span><h3><a href="/posts/' + post.slug + '">' +
+    escape(post.title) + '</a></h3>' + (post.summary ? '<p>' + escape(post.summary) + '</p>' : '') + '</article>'
+  ).join('') + '</div>';
+}
+
+function home(posts, popular, intro, newsletter) {
+  return '<section class="hero"><img fetchpriority="high" src="' + photo + '" alt=""><div class="wrap hero-copy">' +
+    '<p class="eyebrow">Gortynias Historia</p><h1>' + title + '</h1><p>' + subtitle + '</p>' +
+    '<p class="motto">Ένας τόπος, αιώνες ιστορίας, ανεξίτηλη μνήμη.</p><a class="button" href="#sections">Εξερευνήστε την εγκυκλοπαίδεια</a></div>' +
+    '<a class="credit" href="' + photoSource + '">Δημητσάνα · Thanasoulas10 · CC0</a></section>' +
+    '<div class="wrap page"><p class="intro">' + escape(intro || 'Η Δημητσάνα, έδρα του Δήμου Γορτυνίας, και τα χωριά της περιοχής μέσα από ιστορικά τεκμήρια, τοπικές αφηγήσεις και λογοτεχνία.') + '</p>' +
+    '<section id="sections"><h2>Θεματικές ενότητες</h2><ul class="topics">' + Object.entries(sections).map(([key,label]) =>
+      '<li><a href="/section/' + key + '">' + escape(label) + '</a></li>').join('') + '</ul></section>' +
+    '<section><h2>Πρόσφατες καταχωρίσεις</h2>' + cards(posts) + '</section>' +
+    (popular.length ? '<section><h2>Δημοφιλείς καταχωρίσεις</h2>' + cards(popular) + '</section>' : '') +
+    (newsletter ? '<section><h2>Ενημερωτικό δελτίο</h2><a class="button" href="' + escape(newsletter) + '">Εγγραφή στο δελτίο</a></section>' : '') + '</div>';
+}
+
+function article(post, oldHtml, related, origin, preview = false) {
+  const url = encodeURIComponent(origin + '/posts/' + post.slug);
+  const sources = [post.source, ...(post.sources || [])].filter(Boolean);
+  return '<article class="wrap reading"><p class="eyebrow"><a href="/section/' + post.category + '">' + sections[post.category] +
+    '</a> · ' + kinds[post.kind] + '</p><h1>' + escape(post.title) + '</h1>' +
+    (post.summary ? '<p class="intro">' + escape(post.summary) + '</p>' : '') +
+    (preview ? '<p class="note">Ιδιωτική προεπισκόπηση</p>' : '') +
+    (post.legacy ? '<p class="note">Μεταφορά από την αρχική έκδοση. Η τεκμηρίωση των επιμέρους ισχυρισμών εκκρεμεί.</p>' : '') +
+    (post.cover ? '<img class="cover" src="/media/' + post.cover + '" alt="' + escape(post.coverAlt) + '">' : '') +
+    (oldHtml ? '<div class="legacy">' + oldHtml + '</div>' : '') + rich(post.body) +
+    (post.youtube ? '<p><a href="https://www.youtube.com/watch?v=' + post.youtube + '">Προβολή στο YouTube</a></p>' +
+      '<iframe class="video" loading="lazy" title="Βίντεο YouTube" src="https://www.youtube-nocookie.com/embed/' + post.youtube + '" allowfullscreen></iframe>' : '') +
+    (post.media || []).map(file => {
+      const src = '/media/' + file.id;
+      const label = escape(file.label);
+      if (file.type.startsWith('image/')) return '<figure><img loading="lazy" src="' + src + '" alt="' + label + '"><figcaption>' + label + '</figcaption></figure>';
+      if (file.type.startsWith('audio/')) return '<figure><figcaption>' + label + '</figcaption><audio controls preload="none" src="' + src + '"></audio></figure>';
+      if (file.type.startsWith('video/')) return '<figure><video controls playsinline preload="none" src="' + src + '"></video><figcaption>' + label + '</figcaption></figure>';
+      return '<p><a href="' + src + '" download>' + label + ' (PDF)</a></p>';
+    }).join('') +
+    (sources.length ? '<h2>Πηγές</h2><ul>' + sources.map(source =>
+      '<li><a href="' + escape(link(source)) + '">' + escape(source.startsWith('/') ? 'Αρχική έκδοση του ιστοτόπου' : source) + '</a></li>').join('') + '</ul>' : '') +
+    (post.tags?.length ? '<p>' + post.tags.map(tag => '<a class="pill" href="/search?q=' + encodeURIComponent(tag) + '">' + escape(tag) + '</a>').join(' ') + '</p>' : '') +
+    (preview ? '' : '<div class="share"><button type="button" data-share>Κοινοποίηση</button><a href="https://www.facebook.com/sharer/sharer.php?u=' + url + '">Facebook</a>' +
+      '<a href="fb-messenger://share/?link=' + url + '">Messenger</a><a href="viber://forward?text=' + url + '">Viber</a><a href="https://wa.me/?text=' + url + '">WhatsApp</a></div>') +
+    (related.length ? '<section><h2>Σχετικές καταχωρίσεις</h2>' + cards(related) + '</section>' : '') + '</article>';
+}
+
+function field(label, name, value, type = 'text', extra = '') {
+  return '<label>' + label + '<input name="' + name + '" type="' + type + '" value="' + escape(value) + '" ' + extra + '></label>';
+}
+
+function area(label, name, value, extra = '') {
+  return '<label>' + label + '<textarea name="' + name + '" ' + extra + '>' + escape(value) + '</textarea></label>';
+}
+
+function select(label, name, options, value) {
+  return '<label>' + label + '<select name="' + name + '">' + Object.entries(options).map(([key,text]) =>
+    '<option value="' + key + '"' + (key === value ? ' selected' : '') + '>' + text + '</option>').join('') + '</select></label>';
+}
+
+function edit(post, revisions) {
+  const slug = post.slug || '';
+  return '<div class="wrap page"><p><a href="/admin">Διαχείριση</a></p><h1>' + (slug ? 'Επεξεργασία' : 'Νέα καταχώριση') + '</h1>' +
+    '<form method="post" action="/admin/save" class="form editor">' +
+    '<input type="hidden" name="version" value="' + (post.version || 0) + '">' +
+    field('Αναγνωριστικό URL', 'slug', slug, 'text', 'required pattern="[a-z0-9-]{1,80}"' + (slug ? ' readonly' : '')) +
+    field('Τίτλος', 'title', post.title, 'text', 'required maxlength="160"') + select('Ενότητα','category',sections,post.category) +
+    select('Είδος τεκμηρίωσης','kind',kinds,post.kind) +
+    select('Κατάσταση','status',{ draft:'Προσχέδιο', published:'Δημοσιευμένο / προγραμματισμένο' },post.status) +
+    field('Δημοσίευση (ημερομηνία και ώρα με ζώνη ISO 8601, π.χ. 2027-01-10T09:00:00+02:00)', 'publishAt', post.publishAt) +
+    area('Περίληψη και περιγραφή SEO', 'summary', post.summary, 'maxlength="320"') +
+    '<div class="toolbar" aria-label="Μορφοποίηση">' + Object.entries({ bold:'Έντονα', italic:'Πλάγια', heading:'Επικεφαλίδα', list:'Λίστα', quote:'Παράθεμα' }).map(([key,text]) =>
+      '<button type="button" data-format="' + key + '">' + text + '</button>').join('') + '</div>' +
+    area('Κείμενο', 'body', post.body, 'id="body-editor" rows="18"') +
+    (post.legacy ? '<label><input name="legacy" type="checkbox" checked> Εμφάνιση του κειμένου της αρχικής έκδοσης μαζί με το νέο κείμενο</label>' : '') +
+    area('Πηγές (ένας σύνδεσμος ανά γραμμή)', 'sources', (post.sources || []).join('\n')) +
+    field('Ετικέτες, χωρισμένες με κόμμα', 'tags', post.tags?.join(', ')) +
+    field('Αναγνωριστικό βίντεο YouTube', 'youtube', post.youtube) +
+    field('Αναγνωριστικό εικόνας εξωφύλλου', 'cover', post.cover) +
+    field('Περιγραφή εξωφύλλου για αναγνώστες οθόνης', 'coverAlt', post.coverAlt) +
+    area('Αρχεία συλλογής (αναγνωριστικό και περιγραφή ανά γραμμή)', 'media', post.media?.map(file => file.id + ' ' + file.label).join('\n')) +
+    '<div class="toolbar"><button type="submit">Αποθήκευση</button><button formaction="/admin/preview" formtarget="_blank">Προεπισκόπηση</button></div></form>' +
+    (slug ? '<section><h2>Προηγούμενες εκδόσεις</h2>' + revisions.filter(row => row.version !== post.version).map(row =>
+      '<form class="inline" method="post" action="/admin/restore"><input type="hidden" name="slug" value="' + slug + '">' +
+      '<input type="hidden" name="version" value="' + row.version + '"><input type="hidden" name="expected" value="' + post.version + '">' +
+      '<button>Επαναφορά έκδοσης ' + row.version + '</button></form>').join('') + '</section>' : '') +
+    '<p><a href="/admin/media" target="_blank" rel="noopener">Βιβλιοθήκη αρχείων και μεταφόρτωση</a></p></div>';
+}
+
+module.exports = { title, subtitle, escape, link, layout, cards, home, article, field, area, edit };

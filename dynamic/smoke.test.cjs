@@ -1,0 +1,103 @@
+'use strict';
+
+const assert = require('node:assert/strict');
+const { test } = require('node:test');
+const { spawn } = require('node:child_process');
+const { once } = require('node:events');
+const { createServer } = require('node:net');
+const { join } = require('node:path');
+const { DatabaseSync } = require('node:sqlite');
+const { mkdtemp, writeFile, rm } = require('node:fs/promises');
+const { tmpdir } = require('node:os');
+
+test('public archive and end-to-end editorial workflow', { timeout:15000 }, async t => {
+  const socket = createServer();
+  socket.listen(0, '127.0.0.1');
+  await once(socket, 'listening');
+  const port = socket.address().port;
+  await new Promise(resolve => socket.close(resolve));
+  const origin = 'http://127.0.0.1:' + port;
+  const secret = 'strict-local-smoke-password-456';
+  const server = spawn(process.execPath, [join(__dirname, 'server.cjs')], {
+    env:{ ...process.env, RENDER:'', HOST:'127.0.0.1', PORT:String(port), PUBLIC_ORIGIN:origin, DATA_FILE:':memory:', ADMIN_PASSWORD:secret },
+    stdio:['ignore','pipe','pipe'],
+  });
+  t.after(() => server.kill());
+  const stderr = [];
+  server.stderr.on('data', chunk => stderr.push(chunk.toString()));
+  await Promise.race([once(server.stdout, 'data'), once(server, 'exit').then(() => assert.fail(stderr.join('')))]);
+  let cookie = '';
+  async function get(path, authenticated = false) {
+    return fetch(origin + path, { headers: authenticated ? { cookie } : {} });
+  }
+  async function post(path, body, authenticated = true, requestOrigin = origin) {
+    return fetch(origin + path, {
+      method:'POST', redirect:'manual', body:new URLSearchParams(body),
+      headers:{ origin:requestOrigin, ...(authenticated ? { cookie } : {}) },
+    });
+  }
+  assert.equal((await get('/healthz')).status, 200);
+  const home = await (await get('/')).text();
+  assert.match(home, /Ψηφιακή Εγκυκλοπαίδεια/);
+  assert.equal([...home.matchAll(/<li><a href="\/section\//g)].length, 15);
+  assert.match(await (await get('/original')).text(), /id="eklogikoi"/);
+  assert.match(await (await get('/posts/apografi1834')).text(), /<table>/);
+  assert.match(await (await get('/search?q=' + encodeURIComponent('απογραφη'))).text(), /\/posts\/apografi1834/);
+  assert.equal((await get('/admin/backup')).status,401);
+  assert.equal((await post('/admin/login', { password:secret }, false, 'https://example.com')).status,403);
+  const login = await post('/admin/login', { password:secret }, false);
+  assert.equal(login.status,303);
+  assert.match(login.headers.get('set-cookie'), /HttpOnly; SameSite=Strict/);
+  cookie = login.headers.get('set-cookie').split(';')[0];
+  const draft = { slug:'smoke', title:'Δοκιμή', category:'memories', kind:'testimony', body:'**Μαρτυρία** <script>alert(1)</script>', status:'draft', version:'0' };
+  assert.equal((await post('/admin/save', draft, false)).status,401);
+  assert.equal((await post('/admin/save', draft)).status,303);
+  assert.equal((await get('/posts/smoke')).status,404);
+  const preview = await post('/admin/preview', draft);
+  assert.match(await preview.text(), /<strong>Μαρτυρία<\/strong> &lt;script&gt;/);
+  const scheduled = { ...draft, status:'published', publishAt:'2099-01-01T09:00:00+02:00', version:'1' };
+  assert.equal((await post('/admin/save', scheduled)).status,303);
+  assert.equal((await get('/posts/smoke')).status,404);
+  assert.doesNotMatch(await (await get('/sitemap.xml')).text(), /\/posts\/smoke/);
+  assert.equal((await post('/admin/save', scheduled)).status,409);
+  const asset = await fetch(origin + '/admin/upload', { method:'POST', headers:{ origin, cookie, 'Content-Type':'image/png' },
+    body:Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aCJ0AAAAASUVORK5CYII=', 'base64') });
+  assert.equal(asset.status,201);
+  const id = await asset.text();
+  assert.equal((await get('/media/' + id)).status,404);
+  assert.equal((await get('/media/' + id, true)).status,200);
+  const bad = await fetch(origin + '/admin/upload', { method:'POST', headers:{ origin, cookie, 'Content-Type':'image/png' }, body:'<svg></svg>' });
+  assert.equal(bad.status,415);
+  assert.equal((await post('/admin/save', { ...scheduled, publishAt:'', version:'2', cover:id, coverAlt:'Δοκιμαστική φωτογραφία' })).status,303);
+  const published = await get('/posts/smoke');
+  const publishedHtml = await published.text();
+  assert.equal(published.status,200);
+  assert.match(publishedHtml, /og:image/);
+  assert.match(publishedHtml, /application\/ld\+json/);
+  assert.match(await (await get('/rss.xml')).text(), /\/posts\/smoke/);
+  assert.equal((await get('/media/' + id)).status,200);
+  const copy = await get('/admin/backup', true);
+  assert.equal(copy.status,200);
+  const directory = await mkdtemp(join(tmpdir(), 'gortynia-test-'));
+  const path = join(directory, 'backup.sqlite');
+  try {
+    await writeFile(path, Buffer.from(await copy.arrayBuffer()));
+    const db = new DatabaseSync(path, { readOnly:true });
+    try {
+      assert.equal(db.prepare('PRAGMA integrity_check').get().integrity_check,'ok');
+      assert.equal(db.prepare('SELECT COUNT(*) AS total FROM sessions').get().total,0);
+      assert.equal(db.prepare('SELECT COUNT(*) AS total FROM media').get().total,1);
+    } finally { db.close(); }
+  } finally { await rm(directory, { recursive:true, force:true }); }
+  assert.equal((await post('/admin/restore', { slug:'smoke', version:'1', expected:'3' })).status,303);
+  assert.equal((await get('/posts/smoke')).status,404);
+  assert.equal((await get('/media/' + id)).status,404);
+  assert.equal((await post('/submit', { title:'Ανάμνηση', body:'Ένα κείμενο', permission:'yes' },false)).status,303);
+  const admin = await (await get('/admin', true)).text();
+  const submission = admin.match(/name="id" value="([a-f0-9]{32})"/)[1];
+  assert.equal((await post('/admin/submission', { id:submission })).status,303);
+  assert.equal((await get('/posts/submission-' + submission)).status,404);
+  assert.match(await (await get('/admin', true)).text(), /Ανάμνηση/);
+  assert.equal((await post('/admin/logout', {})).status,303);
+  assert.equal((await get('/admin/backup', true)).status,401);
+});

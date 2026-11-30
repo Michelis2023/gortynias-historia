@@ -21,7 +21,7 @@ function decode(value) {
 }
 
 function cloudStore(uri, token, path, request = fetch) {
-  const url = new URL(uri.replace(/^libsql:/, 'https:'));
+  const url = new URL(uri.trim().replace(/^libsql:/, 'https:'));
   if (url.protocol !== 'https:' || url.username || url.password || url.search || url.hash) throw new Error('Invalid Turso database URL');
   const endpoint = new URL('/v2/pipeline', url);
   const key = { authorization:'Bearer ' + token, 'content-type':'application/json' };
@@ -35,11 +35,22 @@ function cloudStore(uri, token, path, request = fetch) {
     let target = endpoint;
     return async (sql, args = []) => {
       const requests = sql ? [{ type:'execute', stmt:{ sql, args:args.map(encode) } }] : [{ type:'close' }];
-      const response = await request(target, {
-        method:'POST', headers:key, redirect:'error',
-        body:JSON.stringify({ baton, requests }), signal:AbortSignal.timeout(12000),
-      });
-      if (!response.ok) throw new Error('Turso HTTP ' + response.status);
+      let response;
+      try {
+        response = await request(target, {
+          method:'POST', headers:key, redirect:'manual',
+          body:JSON.stringify({ baton, requests }), signal:AbortSignal.timeout(12000),
+        });
+      } catch (error) {
+        const code = error?.cause?.code || error?.code || error?.name;
+        const reason = typeof code === 'string' && /^[A-Za-z0-9_]{1,64}$/.test(code) ? code : 'UNKNOWN';
+        throw new Error('Turso connection failed (' + reason + '). Check TURSO_DATABASE_URL and network access.');
+      }
+      if (response.status >= 300 && response.status < 400) {
+        throw new Error('Turso endpoint redirected (HTTP ' + response.status + '). Check TURSO_DATABASE_URL.');
+      }
+      if (!response.ok) throw new Error('Turso HTTP ' + response.status +
+        ([401,403].includes(response.status) ? ': check TURSO_AUTH_TOKEN for this database.' : ''));
       const body = await response.json();
       baton = body.baton;
       if (body.base_url) {

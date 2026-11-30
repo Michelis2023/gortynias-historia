@@ -8,7 +8,8 @@ const { backup } = require('node:sqlite');
 const { tmpdir } = require('node:os');
 const { mkdtemp, readFile, rm } = require('node:fs/promises');
 const { openStore } = require('./store.cjs');
-const { sections, kinds } = require('./catalog.cjs');
+const { snapshots } = require('./snapshots.cjs');
+const { sections, defaults, kinds } = require('./catalog.cjs');
 const p = require('./pages.cjs');
 
 const secret = process.env.ADMIN_PASSWORD || '';
@@ -20,6 +21,13 @@ const origin = new URL(process.env.PUBLIC_ORIGIN || process.env.RENDER_EXTERNAL_
 const store = openStore(process.env.DATA_FILE || join(__dirname, 'data', 'gortynia.sqlite'));
 store.seed();
 const db = store.db;
+const copies = snapshots(db, process.env.DATA_FILE || join(__dirname, 'data', 'gortynia.sqlite'));
+function loadSections() {
+  for (const [key, value] of Object.entries(defaults)) sections[key] = value;
+  for (const key of Object.keys(sections)) if (!Object.hasOwn(defaults, key)) delete sections[key];
+  for (const row of db.prepare("SELECT key,value FROM settings WHERE key LIKE 'category:%'").all()) sections[row.key.slice(9)] = row.value;
+}
+loadSections();
 const original = readFileSync(join(__dirname, '..', 'index.html'));
 const legacy = new Map([...original.toString().matchAll(/<section id="([^"]+)"[^>]*>([\s\S]*?)<\/section>/g)].map(match => {
   const html = match[2].replace(/<(\/?)([a-zA-Z0-9]+)(?:\s[^<>]*)?>/g, (tag, close, name) =>
@@ -187,12 +195,20 @@ async function admin(req, res, path, method) {
   }
   if (path === '/admin' && method === 'GET') {
     const submissions = db.prepare('SELECT * FROM submissions').all();
+    const rankings = db.prepare("SELECT slug,SUM(total) AS total FROM views WHERE day >= date('now','-30 days') GROUP BY slug ORDER BY total DESC LIMIT 10").all();
     return html(res, '<div class="wrap page"><h1>Διαχείριση αρχείου</h1><div class="toolbar"><a class="button" href="/admin/edit">Νέα καταχώριση</a>' +
       '<a class="button" href="/admin/media">Βιβλιοθήκη αρχείων</a><a class="button" href="/admin/backup">Λήψη αντιγράφου βάσης</a>' +
+      (copies ? '<a class="button" href="/admin/snapshots">Αποθηκευμένα αντίγραφα</a>' : '') +
       form('/admin/logout', '', 'Αποσύνδεση') + '</div><h2>Καταχωρίσεις</h2><ul>' +
       store.list().map(post => '<li><a href="/admin/edit?slug=' + post.slug + '">' + p.escape(post.title) + '</a> · ' +
         (visible(post) ? 'Δημοσιευμένο' : post.status === 'draft' ? 'Προσχέδιο' : 'Προγραμματισμένο') + '</li>').join('') +
       '</ul><h2>Αρχική σελίδα</h2>' + form('/admin/settings', p.area('Εισαγωγή', 'intro', setting('intro'), 'maxlength="1200"') + p.field('Σύνδεσμος εγγραφής στο δελτίο', 'newsletter', setting('newsletter'), 'url'), 'Αποθήκευση αρχικής') +
+      '<h2>Κατηγορίες</h2><details><summary>Προσθήκη ή μετονομασία κατηγορίας</summary>' +
+      '<ul>' + Object.entries(sections).map(([key,label]) => '<li>' + p.escape(label) + ' · <code>' + key + '</code></li>').join('') + '</ul>' +
+      form('/admin/category', p.field('Αναγνωριστικό κατηγορίας', 'key', '', 'text', 'required pattern="[a-z0-9-]{1,40}"') +
+        p.field('Όνομα κατηγορίας', 'label', '', 'text', 'required maxlength="100"'), 'Αποθήκευση κατηγορίας') + '</details>' +
+      '<h2>Προβολές τελευταίων 30 ημερών</h2>' + (rankings.length ? '<ul>' + rankings.map(row =>
+        '<li>' + p.escape(store.get(row.slug)?.title) + ' · ' + row.total + '</li>').join('') + '</ul>' : '<p>Δεν έχουν καταγραφεί προβολές.</p>') +
       '<h2>Υποβολές αναγνωστών</h2>' + (submissions.length ? submissions.map(row => {
         const item = JSON.parse(row.data);
         return '<article class="card"><h3>' + p.escape(item.title) + '</h3><p class="pre">' + p.escape(item.body) + '</p>' +
@@ -204,6 +220,24 @@ async function admin(req, res, path, method) {
     const post = slug ? store.get(slug) : {};
     if (!post) fail(404, 'Η καταχώριση δεν βρέθηκε.');
     return html(res, p.edit(post, slug ? store.revisions(slug) : []), meta);
+  }
+  if (copies && path === '/admin/snapshots' && method === 'GET') {
+    return html(res, '<div class="wrap page"><h1>Αποθηκευμένα αντίγραφα</h1><p>Έως τρία αντίγραφα στον μόνιμο τόμο.</p>' +
+      form('/admin/snapshot-create', '', 'Δημιουργία αντιγράφου') + '<ul>' + copies.list().map(id =>
+        '<li><a href="/admin/snapshot?id=' + id + '">Αντίγραφο ' +
+        new Intl.DateTimeFormat('el-GR', { dateStyle:'medium', timeStyle:'short', timeZone:'Europe/Athens' }).format(Number(id)) +
+        '</a></li>').join('') + '</ul><p><a href="/admin">Διαχείριση</a></p></div>', meta);
+  }
+  if (copies && path === '/admin/snapshot' && method === 'GET') {
+    const id = new URL(req.url, origin).searchParams.get('id');
+    if (!copies.list().includes(id)) fail(404, 'Το αντίγραφο δεν βρέθηκε.');
+    const hidden = '<input type="hidden" name="id" value="' + id + '">';
+    return html(res, '<div class="wrap page"><h1>Διαχείριση αντιγράφου</h1>' +
+      '<p>Η επαναφορά αντικαθιστά το περιεχόμενο, τα αρχεία, τις υποβολές και τις ρυθμίσεις. Πριν συνεχίσετε, κατεβάστε αντίγραφο της τρέχουσας βάσης.</p>' +
+      '<p><a href="/admin/backup">Λήψη τρέχουσας βάσης</a></p>' +
+      form('/admin/snapshot-restore', hidden + '<label><input type="checkbox" name="confirm" value="yes" required> Επιβεβαιώνω την αντικατάσταση της τρέχουσας βάσης.</label>', 'Επαναφορά αντιγράφου') +
+      form('/admin/snapshot-delete', hidden + '<label><input type="checkbox" name="confirm" value="yes" required> Επιβεβαιώνω τη διαγραφή του επιλεγμένου αντιγράφου.</label>', 'Διαγραφή αντιγράφου') +
+      '<p><a href="/admin/snapshots">Αποθηκευμένα αντίγραφα</a></p></div>', meta);
   }
   if (path === '/admin/media' && method === 'GET') {
     const files = db.prepare('SELECT id,type,length(data) AS size FROM media ORDER BY rowid DESC').all();
@@ -237,11 +271,33 @@ async function admin(req, res, path, method) {
     db.prepare('DELETE FROM sessions WHERE id=?').run(sessionId);
     return redirect(res, '/admin', { 'Set-Cookie': cookieValue('', 0) });
   }
+  if (copies && path === '/admin/snapshot-create') {
+    await copies.create();
+    return redirect(res, '/admin/snapshots');
+  }
+  if (copies && ['/admin/snapshot-restore','/admin/snapshot-delete'].includes(path)) {
+    const id = str(data, 'id', 13);
+    if (data.get('confirm') !== 'yes') fail(400, 'Χρειάζεται ρητή επιβεβαίωση.');
+    if (path === '/admin/snapshot-restore') {
+      copies.restore(id);
+      loadSections();
+    } else {
+      copies.remove(id);
+    }
+    return redirect(res, '/admin/snapshots');
+  }
+  if (path === '/admin/category') {
+    const key = str(data, 'key', 41);
+    const label = str(data, 'label', 100);
+    if (!/^[a-z0-9-]{1,40}$/.test(key) || !label) fail(400, 'Συμπληρώστε έγκυρο αναγνωριστικό και όνομα κατηγορίας.');
+    db.prepare("INSERT INTO settings VALUES(?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value").run('category:' + key, label);
+    loadSections();
+    return redirect(res, '/admin');
+  }
   if (path === '/admin/settings') {
-    db.prepare("INSERT INTO settings VALUES('intro',?) ON CONFLICT(key) DO UPDATE SET value=excluded.value").run(str(data, 'intro', 1200));
     const newsletter = str(data, 'newsletter', 500);
     if (newsletter && !p.link(newsletter).startsWith('https://')) fail(400, 'Ο σύνδεσμος εγγραφής πρέπει να χρησιμοποιεί HTTPS.');
-    db.prepare("INSERT INTO settings VALUES('newsletter',?) ON CONFLICT(key) DO UPDATE SET value=excluded.value").run(newsletter);
+    db.prepare("INSERT INTO settings VALUES('intro',?),('newsletter',?) ON CONFLICT(key) DO UPDATE SET value=excluded.value").run(str(data, 'intro', 1200), newsletter);
     return redirect(res, '/admin');
   }
   if (path === '/admin/submission') {
@@ -356,12 +412,12 @@ async function route(req, res) {
       .map(row => posts.find(post => post.slug === row.slug)).filter(Boolean).slice(0,3);
     return html(res, p.home(posts.slice(0,6), popular, setting('intro'), p.link(setting('newsletter'))), { schema:{ '@context':'https://schema.org', '@type':'WebSite', name:p.title, alternateName:'Gortynias Historia', inLanguage:'el', url:origin } });
   }
-  const category = path.match(/^\/section\/([a-z]+)$/)?.[1];
+  const category = path.match(/^\/section\/([a-z0-9-]{1,40})$/)?.[1];
   if (category && Object.hasOwn(sections, category)) {
     const items = posts.filter(post => post.category === category);
     const extra = category === 'archive' ? '<p><a href="/original">Διαβάστε την αρχική έκδοση του ιστοτόπου</a></p>' :
       category === 'map' ? '<details class="map" data-map><summary>Προβολή χάρτη OpenStreetMap</summary><p><a href="https://www.openstreetmap.org/?mlat=37.59524&amp;mlon=22.04025#map=14/37.59524/22.04025">Δημητσάνα στον OpenStreetMap</a> · <a href="https://www.geonames.org/263075/dimitsana.html">Πηγή συντεταγμένων</a></p></details>' : '';
-    return html(res, '<section class="wrap page"><h1>' + sections[category] + '</h1>' + extra + p.cards(items) + '</section>', { path, heading:sections[category] });
+    return html(res, '<section class="wrap page"><h1>' + p.escape(sections[category]) + '</h1>' + extra + p.cards(items) + '</section>', { path, heading:sections[category] });
   }
   const slug = path.match(/^\/posts\/([a-z0-9-]+)$/)?.[1];
   if (slug) {

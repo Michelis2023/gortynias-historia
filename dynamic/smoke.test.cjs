@@ -18,11 +18,19 @@ test('public archive and end-to-end editorial workflow', { timeout:15000 }, asyn
   await new Promise(resolve => socket.close(resolve));
   const origin = 'http://127.0.0.1:' + port;
   const secret = 'strict-local-smoke-password-456';
+  const serviceDirectory = await mkdtemp(join(tmpdir(), 'gortynia-snapshot-test-'));
   const server = spawn(process.execPath, [join(__dirname, 'server.cjs')], {
-    env:{ ...process.env, RENDER:'', HOST:'127.0.0.1', PORT:String(port), PUBLIC_ORIGIN:origin, DATA_FILE:':memory:', ADMIN_PASSWORD:secret },
+    env:{ ...process.env, RENDER:'', HOST:'127.0.0.1', PORT:String(port), PUBLIC_ORIGIN:origin, DATA_FILE:join(serviceDirectory, 'archive.sqlite'), ADMIN_PASSWORD:secret },
     stdio:['ignore','pipe','pipe'],
   });
-  t.after(() => server.kill());
+  t.after(async () => {
+    if (server.exitCode === null && server.signalCode === null) {
+      const exited = once(server, 'exit');
+      server.kill();
+      await exited;
+    }
+    await rm(serviceDirectory, { recursive:true, force:true });
+  });
   const stderr = [];
   server.stderr.on('data', chunk => stderr.push(chunk.toString()));
   await Promise.race([once(server.stdout, 'data'), once(server, 'exit').then(() => assert.fail(stderr.join('')))]);
@@ -98,6 +106,17 @@ test('public archive and end-to-end editorial workflow', { timeout:15000 }, asyn
   assert.equal((await post('/admin/submission', { id:submission })).status,303);
   assert.equal((await get('/posts/submission-' + submission)).status,404);
   assert.match(await (await get('/admin', true)).text(), /Ανάμνηση/);
+  assert.equal((await post('/admin/snapshot-create', {})).status,303);
+  const snapshots = await (await get('/admin/snapshots', true)).text();
+  const snapshot = snapshots.match(/snapshot\?id=(\d{13})/)[1];
+  assert.equal((await post('/admin/category', { key:'manuscripts-2', label:'Χειρόγραφα <script>' })).status,303);
+  const category = await get('/section/manuscripts-2');
+  assert.equal(category.status,200);
+  assert.match(await category.text(), /Χειρόγραφα &lt;script&gt;/);
+  assert.equal((await post('/admin/snapshot-restore', { id:snapshot })).status,400);
+  assert.equal((await post('/admin/snapshot-restore', { id:snapshot, confirm:'yes' })).status,303);
+  assert.equal((await get('/section/manuscripts-2')).status,404);
+  assert.equal((await get('/posts/apografi1834')).status,200);
   assert.equal((await post('/admin/logout', {})).status,303);
   assert.equal((await get('/admin/backup', true)).status,401);
 });

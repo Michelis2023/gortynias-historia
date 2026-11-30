@@ -80,7 +80,7 @@ function home(posts, popular, intro, newsletter) {
 function article(post, oldHtml, related, origin, preview = false) {
   const url = encodeURIComponent(origin + '/posts/' + post.slug);
   const sources = [post.source, ...(post.sources || [])].filter(Boolean);
-  return '<article class="wrap reading"><p class="eyebrow"><a href="/section/' + post.category + '">' + sections[post.category] +
+  return '<article class="wrap reading"><p class="eyebrow"><a href="/section/' + post.category + '">' + escape(sections[post.category]) +
     '</a> · ' + kinds[post.kind] + '</p><h1>' + escape(post.title) + '</h1>' +
     (post.summary ? '<p class="intro">' + escape(post.summary) + '</p>' : '') +
     (preview ? '<p class="note">Ιδιωτική προεπισκόπηση</p>' : '') +
@@ -115,7 +115,7 @@ function area(label, name, value, extra = '') {
 
 function select(label, name, options, value) {
   return '<label>' + label + '<select name="' + name + '">' + Object.entries(options).map(([key,text]) =>
-    '<option value="' + key + '"' + (key === value ? ' selected' : '') + '>' + text + '</option>').join('') + '</select></label>';
+    '<option value="' + key + '"' + (key === value ? ' selected' : '') + '>' + escape(text) + '</option>').join('') + '</select></label>';
 }
 
 function edit(post, revisions) {

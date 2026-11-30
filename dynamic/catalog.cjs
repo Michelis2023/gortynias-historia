@@ -1,6 +1,6 @@
 'use strict';
 
-const sections = Object.freeze({
+const defaults = Object.freeze({
   history: 'Ιστορία της Γορτυνίας',
   villages: 'Χωριά και οικισμοί',
   memories: 'Ιστορίες και αναμνήσεις',
@@ -17,6 +17,8 @@ const sections = Object.freeze({
   bibliography: 'Βιβλιογραφία',
   today: 'Η Γορτυνία σήμερα',
 });
+
+const sections = Object.assign(Object.create(null), defaults);
 
 const kinds = Object.freeze({
   research: 'Ιστορική έρευνα',
@@ -39,4 +41,4 @@ const legacy = [
   ['vivliografia', 'bibliography', 'Οι πηγές του αρχικού ιστοτόπου', 'research'],
 ];
 
-module.exports = { sections, kinds, legacy };
+module.exports = { sections, defaults, kinds, legacy };

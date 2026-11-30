@@ -127,6 +127,21 @@ blockquote { border-inline-start:2px solid var(--accent); padding-inline:1rem; f
 .post-subtitle { margin:.3rem 0; font-weight:600; }
 .article-subtitle { margin-top:.2rem; font-size:clamp(1.2rem,3vw,1.55rem); font-weight:600; }
 .editor-upload { margin-top:1.5rem; }
+.newsletter {
+  display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,20rem),1fr));
+  align-items:center; gap:1.4rem 2rem; padding:clamp(1rem,4vw,2rem);
+  border:1px solid var(--edge); border-radius:.45rem; background:var(--panel);
+}
+.newsletter h2 { margin:0; }
+.newsletter p { margin:.55rem 0 0; }
+.newsletter-form label { display:block; font-weight:650; margin-bottom:.3rem; }
+.newsletter-controls { display:flex; flex-wrap:wrap; gap:.5rem; }
+.newsletter-controls input {
+  flex:1 1 11rem; min-width:0; min-height:2.75rem; padding:.45rem .65rem;
+  font:inherit; color:var(--ink); background:var(--paper); border:1px solid var(--edge); border-radius:.25rem;
+}
+.newsletter-controls button { background:var(--green); color:#fff8eb; }
+.newsletter .newsletter-note { font-size:.875rem; color:var(--muted); }
 .admin-filter { display:flex; flex-wrap:wrap; align-items:end; gap:.75rem; margin-bottom:1rem; }
 .admin-filter label { flex:1 1 12rem; min-width:0; font-weight:650; }
 .admin-filter :is(input,select) { display:block; min-height:2.75rem; width:100%; padding:.45rem; color:var(--ink); background:var(--panel); border:1px solid var(--edge); border-radius:.25rem; font:inherit; }

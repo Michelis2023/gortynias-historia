@@ -86,6 +86,8 @@ function fail(status, message) {
   throw Object.assign(new Error(message), { status });
 }
 
+const contentSecurityPolicy = "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' https://upload.wikimedia.org https://thumb.wikimedia.org https://i.ytimg.com; frame-src https://www.youtube-nocookie.com https://www.openstreetmap.org; object-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'";
+
 function send(res, status, type, body, extra = {}) {
   const pending = pendingResponses.get(res);
   if (pending) {
@@ -98,7 +100,7 @@ function send(res, status, type, body, extra = {}) {
     'X-Content-Type-Options': 'nosniff',
     'Referrer-Policy': 'strict-origin-when-cross-origin',
     'X-Frame-Options': 'DENY',
-    'Content-Security-Policy': "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' https://upload.wikimedia.org https://thumb.wikimedia.org https://i.ytimg.com; frame-src https://www.youtube-nocookie.com https://www.openstreetmap.org; object-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'",
+    'Content-Security-Policy': contentSecurityPolicy,
     'Cache-Control': 'no-store',
     ...(secure ? { 'Strict-Transport-Security': 'max-age=31536000' } : {}),
     ...extra,
@@ -107,7 +109,10 @@ function send(res, status, type, body, extra = {}) {
 }
 
 function html(res, body, meta = {}, status = 200) {
-  send(res, status, 'text/html; charset=utf-8', p.layout(body, { origin, ...meta }));
+  const headers = meta.newsletterForm ? {
+    'Content-Security-Policy': contentSecurityPolicy + ' https://api.follow.it https://follow.it',
+  } : {};
+  send(res, status, 'text/html; charset=utf-8', p.layout(body, { origin, ...meta }), headers);
 }
 
 function redirect(res, path, headers = {}) {
@@ -375,7 +380,7 @@ async function admin(req, res, path, method, upload) {
       '<a class="button" href="/admin/backup">Λήψη αντιγράφου βάσης</a>' +
       (copies ? '<a class="button" href="/admin/snapshots">Αποθηκευμένα αντίγραφα</a>' : '') +
       form('/admin/logout', '', 'Αποσύνδεση') + '</div>' + library +
-      '<h2>Αρχική σελίδα</h2>' + form('/admin/settings', p.area('Εισαγωγή', 'intro', setting('intro'), 'maxlength="1200"') + p.field('Σύνδεσμος εγγραφής στο δελτίο', 'newsletter', setting('newsletter'), 'url'), 'Αποθήκευση αρχικής') +
+      '<h2>Αρχική σελίδα</h2>' + form('/admin/settings', p.area('Εισαγωγή', 'intro', setting('intro'), 'maxlength="1200"') + p.field('Εναλλακτικός σύνδεσμος εγγραφής στο δελτίο', 'newsletter', setting('newsletter'), 'url'), 'Αποθήκευση αρχικής') +
       '<h2>Κατηγορίες</h2><details><summary>Προσθήκη ή μετονομασία κατηγορίας</summary>' +
       '<ul>' + Object.entries(sections).map(([key,label]) => '<li>' + p.escape(label) + ' · <code>' + key + '</code></li>').join('') + '</ul>' +
       form('/admin/category', p.field('Αναγνωριστικό κατηγορίας', 'key', '', 'text', 'required pattern="[a-z0-9\\-]{1,40}"') +
@@ -654,7 +659,7 @@ async function route(req, res, upload) {
   if (path === '/') {
     const popular = db.prepare("SELECT slug,SUM(total) AS total FROM views WHERE day >= date('now','-30 days') GROUP BY slug ORDER BY total DESC LIMIT 20").all()
       .map(row => posts.find(post => post.slug === row.slug)).filter(Boolean).slice(0,3);
-    return html(res, p.home(posts.slice(0,6), popular, setting('intro'), p.link(setting('newsletter')), posts.find(post => post.slug === p.welcomeSlug), posts.find(post => post.slug === 'gefyri-karytainas-alfeios')), { schema:{ '@context':'https://schema.org', '@type':'WebSite', name:p.title, alternateName:'Gortynias Historia', inLanguage:'el', url:origin, creator:{ '@type':'Person', name:p.projectCreator } } });
+    return html(res, p.home(posts.slice(0,6), popular, setting('intro'), p.link(setting('newsletter')), posts.find(post => post.slug === p.welcomeSlug), posts.find(post => post.slug === 'gefyri-karytainas-alfeios')), { newsletterForm:true, schema:{ '@context':'https://schema.org', '@type':'WebSite', name:p.title, alternateName:'Gortynias Historia', inLanguage:'el', url:origin, creator:{ '@type':'Person', name:p.projectCreator } } });
   }
   const category = path.match(/^\/section\/([a-z0-9-]{1,40})$/)?.[1];
   if (category && Object.hasOwn(sections, category)) {
@@ -677,7 +682,10 @@ async function route(req, res, upload) {
       '<p>Η ιστοσελίδα διατηρεί τοπικά την επιλογή φωτεινής ή σκοτεινής εμφάνισης. Η διαχείριση χρησιμοποιεί cookie σύνδεσης.</p>' +
       '<p>Οι προβολές άρθρων αθροίζονται ανά ημέρα χωρίς προφίλ αναγνώστη. Η καταμέτρηση παραλείπεται όταν ο φυλλομετρητής στέλνει σήμα Global Privacy Control ή Do Not Track.</p>' +
       '<p>Το κείμενο που στέλνετε μέσω της φόρμας παραμένει στη βάση μέχρι να εξεταστεί. Μην συμπεριλαμβάνετε στοιχεία επικοινωνίας ή ευαίσθητα δεδομένα.</p>' +
-      '<p>Οι φωτογραφίες της αρχικής και της ψηφιακής φωτοθήκης μπορεί να φορτώνονται από το Wikimedia Commons. Οι μικρογραφίες βίντεο μπορεί να φορτώνονται από το YouTube. Η αναπαραγωγή και ο χάρτης OpenStreetMap ενεργοποιούνται όταν ανοίξετε την αντίστοιχη προβολή. Οι σύνδεσμοι κοινοποίησης και εγγραφής στο δελτίο οδηγούν σε εξωτερικές υπηρεσίες.</p></div>', { path, heading:'Ιδιωτικότητα' });
+      '<p>Οι φωτογραφίες της αρχικής και της ψηφιακής φωτοθήκης μπορεί να φορτώνονται από το Wikimedia Commons. Οι μικρογραφίες βίντεο μπορεί να φορτώνονται από το YouTube. Η αναπαραγωγή και ο χάρτης OpenStreetMap ενεργοποιούνται όταν ανοίξετε την αντίστοιχη προβολή. Οι σύνδεσμοι κοινοποίησης οδηγούν σε εξωτερικές υπηρεσίες.</p>' +
+      '<h2>Ενημέρωση με email</h2><p>Όταν πατάτε «Εγγραφή», το email υποβάλλεται απευθείας στο follow.it για τις ενημερώσεις της Γορτυνίας. ' +
+      'Η φόρμα δεν αποθηκεύει το email στη βάση του ιστοτόπου. Ο διαχειριστής μπορεί να δει τη διεύθυνση στη λίστα συνδρομητών του follow.it. ' +
+      'Μπορείτε να διαγραφείτε από τον σύνδεσμο στο email ενημέρωσης. <a href="https://follow.it/info/privacy">Πολιτική απορρήτου του follow.it</a>.</p></div>', { path, heading:'Ιδιωτικότητα' });
   }
   if (path === '/search') {
     const query = (url.searchParams.get('q') || '').trim().slice(0,150);

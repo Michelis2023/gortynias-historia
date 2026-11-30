@@ -97,7 +97,16 @@ test('public archive and end-to-end editorial workflow', { timeout:15000 }, asyn
   const health = await get('/healthz');
   assert.equal(health.status, 200);
   assert.equal(health.headers.has('strict-transport-security'), production);
-  const home = await (await get('/')).text();
+  const homePage = await get('/');
+  const home = await homePage.text();
+  assert.match(home, /<section id="newsletter"/);
+  assert.match(home, /<form class="newsletter-form" action="https:\/\/api\.follow\.it\/subscription-form\/[A-Za-z0-9+\/=]+\/8" method="post">/);
+  assert.match(home, /name="email" type="email" autocomplete="email" required/);
+  assert.match(home, /href="\/#newsletter"/);
+  assert.match(homePage.headers.get('content-security-policy'), /form-action 'self' https:\/\/api\.follow\.it https:\/\/follow\.it$/);
+  const privacy = await get('/privacy');
+  assert.match(privacy.headers.get('content-security-policy'), /form-action 'self'$/);
+  assert.match(await privacy.text(), /href="https:\/\/follow\.it\/info\/privacy"/);
   assert.match(home, /Ψηφιακή Εγκυκλοπαίδεια/);
   const menu = home.match(/<details class="section-menu"><summary>Ενότητες<\/summary><ul id="site-sections">([\s\S]*?)<\/ul><\/details>/)?.[1];
   assert.ok(menu, 'The main header contains the section menu');

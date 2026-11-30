@@ -5,6 +5,7 @@ const title = 'Γορτυνία – Ιστορία, Μνήμη & Πολιτισ�
 const projectCreator = 'Μιχαήλ Σωτηρίου Μιχαλακόπουλος';
 const welcomeSlug = 'kalos-irthate-sti-gortynia';
 const brandShare = '/images/gortynia-share.png';
+const newsletterAction = 'https://api.follow.it/subscription-form/NmVBQ0Q4T3FkZ3o0ZUJBVjVjd014bjlkQitEdm04YkcvbjVTUVQzTG1zbGJCV2s3bENLK09ZcngwdFdkaTJ5dE95ZXVJR1V4Y2o0M0JzdkQvcUI0cnFFdm1MdHNVNFUwMUJ0QlVYclQ4ZjhmWUhnNXZoSjZDNVVPQllTRU5LUDl8NGk1RGpEVVRvMWQzM2xPNmU3UnE4Vk85U2h2ODVKV0xqUS9aTno1eUF4OD0=/8';
 const subtitle = 'Ψηφιακή Εγκυκλοπαίδεια και Ιστορικό Αρχείο της Γορτυνίας';
 const photo = 'https://thumb.wikimedia.org/wikipedia/commons/thumb/3/31/%CE%91%CF%81%CF%87%CE%B1%CE%AF%CE%B1_%CE%93%CF%8C%CF%81%CF%84%CF%85%CE%BD%CE%B1_3495.jpg/1280px-%CE%91%CF%81%CF%87%CE%B1%CE%AF%CE%B1_%CE%93%CF%8C%CF%81%CF%84%CF%85%CE%BD%CE%B1_3495.jpg';
 const photoSource = 'https://commons.wikimedia.org/wiki/File:%CE%91%CF%81%CF%87%CE%B1%CE%AF%CE%B1_%CE%93%CF%8C%CF%81%CF%84%CF%85%CE%BD%CE%B1_3495.jpg';
@@ -105,7 +106,7 @@ function layout(content, { origin, path = '/', heading = '', description = subti
       return '<li><a href="' + href + '"' + (path === href ? ' aria-current="page"' : '') + '>' + escape(label) + '</a></li>';
     }).join('') + '</ul></details><a class="header-search" href="/search">Αναζήτηση</a></nav>' +
     '<button type="button" data-theme aria-label="Εναλλαγή φωτεινής και σκοτεινής εμφάνισης">◐</button></div></header>' +
-    '<main id="main">' + content + '</main><footer><div class="wrap bar"><span>Έμπνευση και δημιουργία <strong>' + escape(projectCreator) + '</strong></span><a href="/rss.xml">RSS</a><a href="/privacy">Ιδιωτικότητα</a><a href="/submit">Στείλτε υλικό</a><a href="/admin">Διαχείριση</a></div></footer></body></html>';
+    '<main id="main">' + content + '</main><footer><div class="wrap bar"><span>Έμπνευση και δημιουργία <strong>' + escape(projectCreator) + '</strong></span><a href="/#newsletter">Ενημέρωση με email</a><a href="/rss.xml">RSS</a><a href="/privacy">Ιδιωτικότητα</a><a href="/submit">Στείλτε υλικό</a><a href="/admin">Διαχείριση</a></div></footer></body></html>';
 }
 
 function previewImage(post) {
@@ -208,6 +209,20 @@ function latestPosts(posts) {
     '<article class="editorial-post">' + cardContent(post) + '</article>').join('') + '</div>';
 }
 
+function newsletterSection(alternative) {
+  return '<section id="newsletter" class="newsletter" aria-labelledby="newsletter-title">' +
+    '<div><h2 id="newsletter-title">Νέες δημοσιεύσεις στο email σου</h2>' +
+    '<p>Λάβε ενημέρωση για νέα άρθρα, δοκίμια και καταχωρίσεις στο αρχείο της Γορτυνίας.</p></div>' +
+    '<div><form class="newsletter-form" action="' + escape(newsletterAction) + '" method="post">' +
+    '<label for="newsletter-email">Διεύθυνση email</label><div class="newsletter-controls">' +
+    '<input id="newsletter-email" name="email" type="email" autocomplete="email" required>' +
+    '<button type="submit">Εγγραφή</button></div></form>' +
+    '<p class="newsletter-note">Η εγγραφή γίνεται μέσω <a href="https://follow.it">follow.it</a>. ' +
+    '<a href="/privacy">Πώς χρησιμοποιείται το email σου</a></p>' +
+    (alternative ? '<p class="newsletter-note"><a href="' + escape(alternative) + '">Εναλλακτικός σύνδεσμος εγγραφής</a></p>' : '') +
+    '</div></section>';
+}
+
 function home(posts, popular, intro, newsletter, welcome, brandStory) {
   return '<section class="hero"><img fetchpriority="high" src="' + photo + '" alt="Ερείπια της αρχαίας Γόρτυνας στην Αρκαδία"><div class="wrap hero-copy">' +
     '<p class="eyebrow">Gortynias Historia</p><h1>Γορτυνία <span>Ιστορία · Μνήμη · Πολιτισμός</span></h1><p class="hero-subtitle">' + subtitle + '</p>' +
@@ -218,8 +233,8 @@ function home(posts, popular, intro, newsletter, welcome, brandStory) {
       (brandStory ? ' <span>·</span> <a href="/posts/' + brandStory.slug + '">Το γεφύρι στο σήμα μας</a>' : '') + '</p>' : '') +
     '<section id="sections"><h2>Ανακαλύψτε τη Γορτυνία</h2>' + sectionHighlights() + '</section>' +
     '<section><h2>Πρόσφατες δημοσιεύσεις</h2>' + latestPosts(posts) + '</section>' +
-    (popular.length ? '<section><h2>Δημοφιλείς καταχωρίσεις</h2>' + cards(popular) + '</section>' : '') +
-    (newsletter ? '<section><h2>Ενημερωτικό δελτίο</h2><a class="button" href="' + escape(newsletter) + '">Εγγραφή στο δελτίο</a></section>' : '') + '</div>';
+    newsletterSection(newsletter) +
+    (popular.length ? '<section><h2>Δημοφιλείς καταχωρίσεις</h2>' + cards(popular) + '</section>' : '') + '</div>';
 }
 
 function youtubePlayer(id) {

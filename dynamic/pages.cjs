@@ -51,7 +51,7 @@ function layout(content, { origin, path = '/', heading = '', description = subti
     '<link rel="stylesheet" href="/site.css"><link rel="manifest" href="/manifest.webmanifest"><link rel="icon" href="/icon.svg"><link rel="apple-touch-icon" href="/icons/192.png"><meta name="theme-color" content="#17372d">' +
     '<link rel="alternate" type="application/rss+xml" href="/rss.xml"><script src="/site.js" defer></script></head><body>' +
     '<a class="skip" href="#main">Μετάβαση στο περιεχόμενο</a><header class="top"><div class="wrap bar"><a class="brand" href="/">Γορτυνία<small>Gortynias Historia</small></a>' +
-    '<nav aria-label="Κεντρική πλοήγηση"><a href="/#sections">Ενότητες</a><a href="/section/archive">Αρχείο</a><a href="/search">Αναζήτηση</a></nav>' +
+    '<nav aria-label="Κεντρική πλοήγηση"><a href="/">Αρχική</a><a href="/section/history">Ιστορία</a><a href="/section/villages">Χωριά</a><a href="/section/memories">Αφηγήσεις</a><a href="/section/archive">Αρχείο</a><a href="/search">Αναζήτηση</a></nav>' +
     '<button type="button" data-theme aria-label="Εναλλαγή φωτεινής και σκοτεινής εμφάνισης">◐</button></div></header>' +
     '<main id="main">' + content + '</main><footer><div class="wrap bar"><span>Gortynias Historia</span><a href="/original">Αρχική έκδοση</a><a href="/rss.xml">RSS</a><a href="/privacy">Ιδιωτικότητα</a><a href="/submit">Στείλτε υλικό</a><a href="/admin">Διαχείριση</a></div></footer></body></html>';
 }
@@ -64,15 +64,79 @@ function cards(posts) {
   ).join('') + '</div>';
 }
 
+const featuredSections = [
+  [
+    "history",
+    "Ιστορία και κληρονομιά",
+    "Ένα ταξίδι στους αιώνες",
+    "https://thumb.wikimedia.org/wikipedia/commons/thumb/1/10/%CE%91%CF%81%CF%87%CE%B1%CE%AF%CE%B1_%CE%93%CF%8C%CF%81%CF%84%CF%85%CE%BD%CE%B1_3497.jpg/960px-%CE%91%CF%81%CF%87%CE%B1%CE%AF%CE%B1_%CE%93%CF%8C%CF%81%CF%84%CF%85%CE%BD%CE%B1_3497.jpg",
+    "Αρχαία Γόρτυνα",
+    "https://commons.wikimedia.org/wiki/File:%CE%91%CF%81%CF%87%CE%B1%CE%AF%CE%B1_%CE%93%CF%8C%CF%81%CF%84%CF%85%CE%BD%CE%B1_3497.jpg",
+    "C messier",
+    "CC BY-SA 4.0",
+    "https://creativecommons.org/licenses/by-sa/4.0/"
+  ],
+  [
+    "villages",
+    "Τα χωριά μας",
+    "Τόποι, άνθρωποι και παραδόσεις",
+    "https://upload.wikimedia.org/wikipedia/commons/thumb/3/3e/DimitsanaArkadiasPanoramicView.jpg/1280px-DimitsanaArkadiasPanoramicView.jpg",
+    "Πανοραμική άποψη της Δημητσάνας",
+    "https://commons.wikimedia.org/wiki/File:DimitsanaArkadiasPanoramicView.jpg",
+    "Thanasoulas10",
+    "CC0",
+    "https://creativecommons.org/publicdomain/zero/1.0/"
+  ],
+  [
+    "memories",
+    "Ιστορίες και αναμνήσεις",
+    "Οι φωνές του παρελθόντος",
+    "https://thumb.wikimedia.org/wikipedia/commons/thumb/b/b2/Lousiosgorge_with-monasteries.jpg/500px-Lousiosgorge_with-monasteries.jpg",
+    "Το φαράγγι του Λούσιου",
+    "https://commons.wikimedia.org/wiki/File:Lousiosgorge_with-monasteries.jpg",
+    "Ulrichstill",
+    "CC BY-SA 2.0 DE",
+    "https://creativecommons.org/licenses/by-sa/2.0/de/"
+  ],
+  [
+    "archive",
+    "Ψηφιακό ιστορικό αρχείο",
+    "Τεκμήρια και ιστορικές πηγές",
+    "https://thumb.wikimedia.org/wikipedia/commons/thumb/d/d7/Dimitsana_library.jpeg/500px-Dimitsana_library.jpeg",
+    "Η ιστορική βιβλιοθήκη Δημητσάνας",
+    "https://commons.wikimedia.org/wiki/File:Dimitsana_library.jpeg",
+    "Sp!ros",
+    "CC BY-SA 4.0",
+    "https://creativecommons.org/licenses/by-sa/4.0/"
+  ]
+];
+
+function sectionHighlights() {
+  return '<div class="feature-grid">' + featuredSections.map(([key,label,description,url,alt,source,credit,license,licenseUrl]) =>
+    '<article class="feature"><a class="feature-link" href="/section/' + key + '"><img loading="lazy" decoding="async" src="' + url +
+    '" alt="' + escape(alt) + '"><div class="feature-copy"><h3>' + escape(label) + '</h3><p>' + escape(description) + '</p></div></a>' +
+    '<p class="feature-credit"><a href="' + source + '">' + escape(credit) + '</a> · <a href="' + licenseUrl + '">' + license + '</a> · περικοπή προβολής</p></article>'
+  ).join('') + '</div>';
+}
+
+function latestPosts(posts) {
+  if (!posts.length) return cards(posts);
+  return '<div class="editorial-posts">' + posts.map(post => '<article class="editorial-post">' +
+    (post.cover ? '<img loading="lazy" decoding="async" src="/media/' + post.cover + '" alt="' + escape(post.coverAlt) + '">' : '') +
+    '<span class="eyebrow">' + escape(sections[post.category]) + '</span><h3><a href="/posts/' + post.slug + '">' +
+    escape(post.title) + '</a></h3>' + (post.summary ? '<p>' + escape(post.summary) + '</p>' : '') + '</article>').join('') + '</div>';
+}
+
 function home(posts, popular, intro, newsletter) {
   return '<section class="hero"><img fetchpriority="high" src="' + photo + '" alt="Ερείπια της αρχαίας Γόρτυνας στην Αρκαδία"><div class="wrap hero-copy">' +
-    '<p class="eyebrow">Gortynias Historia</p><h1>' + title + '</h1><p>' + subtitle + '</p>' +
+    '<p class="eyebrow">Gortynias Historia</p><h1>Γορτυνία <span>Ιστορία · Μνήμη · Πολιτισμός</span></h1><p class="hero-subtitle">' + subtitle + '</p>' +
     '<p class="motto">Ένας τόπος, αιώνες ιστορίας, ανεξίτηλη μνήμη.</p><a class="button" href="#sections">Εξερευνήστε την εγκυκλοπαίδεια</a></div>' +
     '<div class="credit"><a href="' + photoSource + '">Αρχαία Γόρτυνα Αρκαδίας · C messier</a> <a href="https://creativecommons.org/licenses/by-sa/4.0/">CC BY-SA 4.0</a> · περικοπή προβολής</div></section>' +
     '<div class="wrap page"><p class="intro">' + escape(intro || 'Η ιστορική Γορτυνία της Αρκαδίας πήρε το όνομά της από την αρχαία Γόρτυνα, κοντά στον Λούσιο. Το αρχείο συγκεντρώνει ιστορικά τεκμήρια, τοπικές αφηγήσεις και λογοτεχνία από την περιοχή.') + '</p><p><a href="https://5a.arch.ntua.gr/project/1193/1688">Πηγή για την ονομασία της Γορτυνίας</a></p>' +
-    '<section id="sections"><h2>Θεματικές ενότητες</h2><ul class="topics">' + Object.entries(sections).map(([key,label]) =>
+    '<section id="sections"><h2>Ανακαλύψτε τη Γορτυνία</h2>' + sectionHighlights() + '</section>' +
+    '<section><h2>Πρόσφατες δημοσιεύσεις</h2>' + latestPosts(posts) + '</section>' +
+    '<section><h2>Όλες οι θεματικές ενότητες</h2><ul class="topics">' + Object.entries(sections).map(([key,label]) =>
       '<li><a href="/section/' + key + '">' + escape(label) + '</a></li>').join('') + '</ul></section>' +
-    '<section><h2>Πρόσφατες καταχωρίσεις</h2>' + cards(posts) + '</section>' +
     (popular.length ? '<section><h2>Δημοφιλείς καταχωρίσεις</h2>' + cards(popular) + '</section>' : '') +
     (newsletter ? '<section><h2>Ενημερωτικό δελτίο</h2><a class="button" href="' + escape(newsletter) + '">Εγγραφή στο δελτίο</a></section>' : '') + '</div>';
 }
@@ -118,7 +182,7 @@ function select(label, name, options, value) {
     '<option value="' + key + '"' + (key === value ? ' selected' : '') + '>' + escape(text) + '</option>').join('') + '</select></label>';
 }
 
-function edit(post, revisions) {
+function edit(post, revisions, draftsOnly = false) {
   const slug = post.slug || '';
   return '<div class="wrap page"><p><a href="/admin">Διαχείριση</a></p><h1>' + (slug ? 'Επεξεργασία' : 'Νέα καταχώριση') + '</h1>' +
     '<form method="post" action="/admin/save" class="form editor">' +
@@ -126,7 +190,7 @@ function edit(post, revisions) {
     field('Αναγνωριστικό URL', 'slug', slug, 'text', 'required pattern="[a-z0-9-]{1,80}"' + (slug ? ' readonly' : '')) +
     field('Τίτλος', 'title', post.title, 'text', 'required maxlength="160"') + select('Ενότητα','category',sections,post.category) +
     select('Είδος τεκμηρίωσης','kind',kinds,post.kind) +
-    select('Κατάσταση','status',{ draft:'Προσχέδιο', published:'Δημοσιευμένο / προγραμματισμένο' },post.status) +
+    select('Κατάσταση','status',(draftsOnly ? { draft:'Προσχέδιο' } : { draft:'Προσχέδιο', published:'Δημοσιευμένο / προγραμματισμένο' }),post.status) +
     field('Δημοσίευση (ημερομηνία και ώρα με ζώνη ISO 8601, π.χ. 2027-01-10T09:00:00+02:00)', 'publishAt', post.publishAt) +
     area('Περίληψη και περιγραφή SEO', 'summary', post.summary, 'maxlength="320"') +
     '<div class="toolbar" aria-label="Μορφοποίηση">' + Object.entries({ bold:'Έντονα', italic:'Πλάγια', heading:'Επικεφαλίδα', list:'Λίστα', quote:'Παράθεμα' }).map(([key,text]) =>

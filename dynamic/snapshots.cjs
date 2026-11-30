@@ -35,7 +35,7 @@ function snapshots(db, path) {
       await backup(db, temp);
       const copy = new DatabaseSync(temp);
       try {
-        copy.exec('PRAGMA secure_delete=ON; DELETE FROM sessions; DELETE FROM logins; VACUUM;');
+        copy.exec('PRAGMA secure_delete=ON; DELETE FROM editorial_sessions; DELETE FROM editorial_users; DELETE FROM sessions; DELETE FROM logins; VACUUM;');
         copy.exec('PRAGMA journal_mode=DELETE;');
       } finally { copy.close(); }
       renameSync(temp, join(directory, id + '.sqlite'));

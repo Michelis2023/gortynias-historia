@@ -8,6 +8,7 @@ const { backup } = require('node:sqlite');
 const { tmpdir } = require('node:os');
 const { mkdtemp, readFile, rm } = require('node:fs/promises');
 const { openStore } = require('./store.cjs');
+const { team, roles } = require('./team.cjs');
 const { solidGraphic, icon192, icon512 } = require('./graphics.cjs');
 const { cloudStore } = require('./cloud-store.cjs');
 const { snapshots } = require('./snapshots.cjs');
@@ -28,7 +29,7 @@ if (process.env.REQUIRE_DURABLE_CLOUD === '1' && !cloudEnabled) throw new Error(
 const dataFile = cloudEnabled ? join(mkdtempSync(join(tmpdir(),'gortynia-live-')), 'archive.sqlite') :
   process.env.DATA_FILE || join(__dirname,'data','gortynia.sqlite');
 const cloud = cloudEnabled ? cloudStore(process.env.TURSO_DATABASE_URL, process.env.TURSO_AUTH_TOKEN, dataFile) : null;
-let store, db, copies;
+let store, db, copies, collaborators;
 let mutation = Promise.resolve();
 let cloudFailed = false;
 const pendingResponses = new WeakMap();
@@ -198,28 +199,78 @@ function rate(req, type, limit) {
 async function admin(req, res, path, method) {
   const sessionId = session(req);
   const meta = { privatePage: true, heading: 'Διαχείριση' };
+  if (path === '/admin/activate' && method === 'GET') {
+    return html(res, '<div class="wrap page"><h1>Ενεργοποίηση συνεργάτη</h1>' +
+      form('/admin/activate', p.field('Κωδικός πρόσκλησης', 'invitation', '', 'text', 'required autocomplete="off" maxlength="64"') +
+        p.field('Νέος προσωπικός κωδικός, τουλάχιστον 16 χαρακτήρες', 'password', '', 'password', 'required minlength="16" maxlength="300" autocomplete="new-password"'), 'Ενεργοποίηση') + '</div>', meta);
+  }
+  if (path === '/admin/activate' && method === 'POST') {
+    rate(req, 'activation', 12);
+    const data = await fields(req);
+    const password = str(data, 'password', 300);
+    if (password.length < 16 || !await collaborators.activate(str(data, 'invitation', 65), password)) fail(400, 'Ελέγξτε την πρόσκληση και τον νέο κωδικό πρόσβασης.');
+    return redirect(res, '/admin');
+  }
   if (path === '/admin/login' && method === 'POST') {
     rate(req, 'login', 16);
     const data = await fields(req);
-    if (secret.length < 24 || !same(str(data, 'password', 300), secret)) fail(401, 'Ο κωδικός δεν έγινε δεκτός.');
+    const username = str(data, 'username', 33).toLowerCase();
+    const password = str(data, 'password', 300);
+    const authenticated = username ? await collaborators.authenticate(username,password) : secret.length >= 24 && same(password,secret);
+    if (!authenticated) fail(401, 'Τα στοιχεία σύνδεσης δεν έγιναν δεκτά.');
     if (sessionId) db.prepare('DELETE FROM sessions WHERE id=?').run(sessionId);
     db.prepare('DELETE FROM sessions WHERE expires<=?').run(Date.now());
     const lifetime = data.get('remember') === 'yes' ? 90 * 24 * 3600 : 6 * 3600;
     const key = 'v2.' + randomBytes(32).toString('hex');
-    db.prepare('INSERT INTO sessions VALUES(?,?)').run(sessionKey(key), Date.now() + lifetime * 1000);
+    const id = sessionKey(key);
+    db.exec('BEGIN IMMEDIATE');
+    try {
+      db.prepare('INSERT INTO sessions VALUES(?,?)').run(id, Date.now() + lifetime * 1000);
+      if (username) collaborators.attach(id,username);
+      db.exec('COMMIT');
+    } catch (error) {
+      db.exec('ROLLBACK');
+      throw error;
+    }
     return redirect(res, '/admin', { 'Set-Cookie': cookieValue(key, lifetime) });
   }
   if (!sessionId) {
     if (path !== '/admin' || method !== 'GET') fail(401, 'Απαιτείται σύνδεση διαχειριστή.');
     return html(res, '<div class="wrap page"><h1>Σύνδεση διαχειριστή</h1>' +
-      form('/admin/login', p.field('Κωδικός πρόσβασης', 'password', '', 'password', 'required autocomplete="current-password"') +
-        '<label><input type="checkbox" name="remember" value="yes"> Να παραμείνω συνδεδεμένος σε αυτή τη συσκευή για 90 ημέρες</label>', 'Σύνδεση') + '</div>', meta);
+      form('/admin/login', p.field('Όνομα χρήστη συνεργάτη (ο ιδιοκτήτης το αφήνει κενό)', 'username', '', 'text', 'autocomplete="username" maxlength="32"') + p.field('Κωδικός πρόσβασης', 'password', '', 'password', 'required autocomplete="current-password"') +
+        '<label><input type="checkbox" name="remember" value="yes"> Να παραμείνω συνδεδεμένος σε αυτή τη συσκευή για 90 ημέρες</label>', 'Σύνδεση') + '<p><a href="/admin/activate">Ενεργοποίηση πρόσκλησης συνεργάτη</a></p></div>', meta);
+  }
+  const role = collaborators.role(sessionId);
+  const owner = role === 'owner';
+  const draftsOnly = role === 'editor';
+  const editorialPaths = new Set(['/admin','/admin/edit','/admin/media','/admin/upload','/admin/preview','/admin/save','/admin/restore','/admin/logout']);
+  if (!owner && !editorialPaths.has(path)) fail(403, 'Η ενέργεια απαιτεί λογαριασμό ιδιοκτήτη.');
+  if (path === '/admin/team' && method === 'GET') {
+    const roleOptions = '<label>Δικαιώματα<select name="role"><option value="editor">Συντάκτης προσχεδίων</option><option value="publisher">Συνδιαχειριστής δημοσιεύσεων</option></select></label>';
+    return html(res, '<div class="wrap page"><h1>Συνεργάτες</h1><p><a href="/admin">Επιστροφή στη διαχείριση</a></p>' +
+      '<p>Ο συντάκτης ετοιμάζει προσχέδια. Ο συνδιαχειριστής μπορεί επίσης να δημοσιεύει και να προγραμματίζει άρθρα.</p>' +
+      form('/admin/team/invite', p.field('Όνομα χρήστη, με λατινικούς χαρακτήρες', 'username', '', 'text', 'required pattern="[a-zA-Z0-9-]{3,32}"') +
+        roleOptions, 'Δημιουργία πρόσκλησης') + '<h2>Λογαριασμοί</h2>' +
+      collaborators.list().map(member => {
+        const hidden = '<input type="hidden" name="username" value="' + p.escape(member.username) + '">';
+        return '<article class="card"><h3>' + p.escape(member.username) + '</h3><p>' + roles[member.role] + ' · ' +
+          (member.active ? 'Ενεργός' : 'Εκκρεμεί ενεργοποίηση') + '</p>' +
+          form('/admin/team/role', hidden + roleOptions.replace('value="' + member.role + '"','value="' + member.role + '" selected'), 'Αλλαγή δικαιωμάτων') +
+          form('/admin/team/revoke', hidden + '<label><input type="checkbox" name="confirm" value="yes" required> Επιβεβαιώνω την ανάκληση πρόσβασης</label>', 'Ανάκληση πρόσβασης') + '</article>';
+      }).join('') + '</div>', meta);
   }
   if (path === '/admin' && method === 'GET') {
+    const quick = '<div class="toolbar"><a class="button" href="/admin/edit">Νέα καταχώριση</a>' +
+      '<a class="button" href="/admin/edit?category=history">Ιστορικό άρθρο</a><a class="button" href="/admin/edit?category=literature">Διήγημα</a>' +
+      '<a class="button" href="/admin/edit?category=memories">Ιστορία ή μαρτυρία</a><a class="button" href="/admin/media">Βιβλιοθήκη αρχείων</a></div>';
+    if (!owner) return html(res, '<div class="wrap page"><h1>Διαχείριση δημοσιεύσεων</h1><p>' + roles[role] + '</p>' + quick +
+      form('/admin/logout','', 'Αποσύνδεση') + '<h2>Καταχωρίσεις</h2><ul>' + store.list()
+        .filter(post => !draftsOnly || post.status === 'draft')
+        .map(post => '<li><a href="/admin/edit?slug=' + post.slug + '">' + p.escape(post.title) + '</a></li>').join('') + '</ul></div>', meta);
     const submissions = db.prepare('SELECT * FROM submissions').all();
     const rankings = db.prepare("SELECT slug,SUM(total) AS total FROM views WHERE day >= date('now','-30 days') GROUP BY slug ORDER BY total DESC LIMIT 10").all();
-    return html(res, '<div class="wrap page"><h1>Διαχείριση αρχείου</h1><div class="toolbar"><a class="button" href="/admin/edit">Νέα καταχώριση</a>' +
-      '<a class="button" href="/admin/media">Βιβλιοθήκη αρχείων</a><a class="button" href="/admin/backup">Λήψη αντιγράφου βάσης</a>' +
+    return html(res, '<div class="wrap page"><h1>Διαχείριση αρχείου</h1>' + quick + '<div class="toolbar"><a class="button" href="/admin/team">Συνεργάτες</a>' +
+      '<a class="button" href="/admin/backup">Λήψη αντιγράφου βάσης</a>' +
       (copies ? '<a class="button" href="/admin/snapshots">Αποθηκευμένα αντίγραφα</a>' : '') +
       form('/admin/logout', '', 'Αποσύνδεση') + '</div><h2>Καταχωρίσεις</h2><ul>' +
       store.list().map(post => '<li><a href="/admin/edit?slug=' + post.slug + '">' + p.escape(post.title) + '</a> · ' +
@@ -238,10 +289,13 @@ async function admin(req, res, path, method) {
       }).join('') : '<p>Δεν υπάρχουν υποβολές προς έλεγχο.</p>') + '</div>', meta);
   }
   if (path === '/admin/edit' && method === 'GET') {
-    const slug = new URL(req.url, origin).searchParams.get('slug');
-    const post = slug ? store.get(slug) : {};
+    const params = new URL(req.url, origin).searchParams;
+    const slug = params.get('slug');
+    const category = params.get('category');
+    const post = slug ? store.get(slug) : { category, kind: category === 'memories' ? 'testimony' : category === 'literature' ? 'literature' : 'research', status:'draft' };
     if (!post) fail(404, 'Η καταχώριση δεν βρέθηκε.');
-    return html(res, p.edit(post, slug ? store.revisions(slug) : []), meta);
+    if (draftsOnly && post.status !== 'draft') fail(403, 'Ο συντάκτης επεξεργάζεται μόνο προσχέδια.');
+    return html(res, p.edit(post, slug && !draftsOnly ? store.revisions(slug) : [], draftsOnly), meta);
   }
   if (copies && path === '/admin/snapshots' && method === 'GET') {
     return html(res, '<div class="wrap page"><h1>Αποθηκευμένα αντίγραφα</h1><p>Έως τρία αντίγραφα στον μόνιμο τόμο.</p>' +
@@ -281,7 +335,7 @@ async function admin(req, res, path, method) {
     try {
       await backup(db, file);
       const copy = new (require('node:sqlite').DatabaseSync)(file);
-      try { copy.exec('PRAGMA secure_delete=ON; DELETE FROM sessions; DELETE FROM logins; VACUUM;'); } finally { copy.close(); }
+      try { copy.exec('PRAGMA secure_delete=ON; DELETE FROM editorial_sessions; DELETE FROM editorial_users; DELETE FROM sessions; DELETE FROM logins; VACUUM;'); } finally { copy.close(); }
       return send(res, 200, 'application/octet-stream', await readFile(file), { 'Content-Disposition': 'attachment; filename="gortynia.sqlite"' });
     } finally {
       await rm(directory, { recursive:true, force:true });
@@ -289,6 +343,29 @@ async function admin(req, res, path, method) {
   }
   if (method !== 'POST') fail(404, 'Η σελίδα δεν βρέθηκε.');
   const data = await fields(req);
+  if (path.startsWith('/admin/team/')) {
+    const username = str(data, 'username', 33).toLowerCase();
+    const memberRole = str(data, 'role', 16);
+    if (!/^[a-z0-9-]{3,32}$/.test(username)) fail(400, 'Το όνομα χρήστη χρειάζεται 3 έως 32 λατινικούς χαρακτήρες, ψηφία ή παύλες.');
+    if (path === '/admin/team/revoke') {
+      if (data.get('confirm') !== 'yes') fail(400, 'Χρειάζεται επιβεβαίωση ανάκλησης.');
+      collaborators.revoke(username);
+      return redirect(res, '/admin/team');
+    }
+    if (!Object.hasOwn(roles,memberRole)) fail(400, 'Επιλέξτε δικαιώματα.');
+    if (path === '/admin/team/role') {
+      if (!collaborators.change(username,memberRole)) fail(404, 'Ο λογαριασμός δεν βρέθηκε.');
+      return redirect(res, '/admin/team');
+    }
+    if (path === '/admin/team/invite') {
+      if (collaborators.list().some(member => member.username === username)) fail(409, 'Το όνομα χρήστη χρησιμοποιείται ήδη.');
+      const invitation = collaborators.grant(username,memberRole);
+      return html(res, '<div class="wrap page"><h1>Πρόσκληση συνεργάτη</h1><p>Ισχύει για 24 ώρες και χρησιμοποιείται μία φορά.</p>' +
+        '<p>Όνομα χρήστη <strong>' + p.escape(username) + '</strong></p><p class="pre"><code>' + invitation + '</code></p>' +
+        '<p>Στείλτε ιδιωτικά τον κωδικό στον συνεργάτη μαζί με τη διεύθυνση <a href="/admin/activate">' +
+        p.escape(origin + '/admin/activate') + '</a>.</p><p><a href="/admin/team">Συνεργάτες</a></p></div>', meta);
+    }
+  }
   if (path === '/admin/logout') {
     db.prepare('DELETE FROM sessions WHERE id=?').run(sessionId);
     return redirect(res, '/admin', { 'Set-Cookie': cookieValue('', 0) });
@@ -335,13 +412,16 @@ async function admin(req, res, path, method) {
   }
   const slug = str(data, 'slug', 81);
   if (path === '/admin/restore') {
+    if (draftsOnly) fail(403, 'Η επαναφορά απαιτεί δικαίωμα δημοσίευσης.');
     const previous = store.revision(slug, Number(data.get('version')));
     if (!previous) fail(404, 'Η έκδοση δεν βρέθηκε.');
     store.save(slug, previous, Number(data.get('expected')));
     return redirect(res, '/admin/edit?slug=' + slug);
   }
   if (path === '/admin/save' || path === '/admin/preview') {
-    const post = validate(data, store.get(slug));
+    const previous = store.get(slug);
+    const post = validate(data, previous);
+    if (draftsOnly && ((previous && previous.status !== 'draft') || post.status !== 'draft')) fail(403, 'Ο συντάκτης επεξεργάζεται μόνο προσχέδια.');
     if (path === '/admin/preview') return html(res, p.article(post, legacy.get(post.legacy), [], origin, true), meta);
     store.save(slug, post, Number(data.get('version')));
     return redirect(res, '/admin/edit?slug=' + slug);
@@ -529,6 +609,7 @@ async function start() {
   store.seed();
   store.correctCurrentProfile();
   db = store.db;
+  collaborators = team(db);
   copies = snapshots(db,dataFile);
   loadSections();
   if (cloud) await cloud.persist(db);

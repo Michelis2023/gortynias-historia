@@ -119,7 +119,7 @@ function openStore(path) {
     db, get, save, seed, correctCurrentProfile,
     importResearch: () => researchSeries.forEach(importResearchSeries),
     list: () => db.prepare('SELECT * FROM posts ORDER BY slug').all().map(decode),
-    revisions: slug => db.prepare('SELECT version FROM revisions WHERE slug=? ORDER BY version DESC').all(slug),
+    revisions: slug => db.prepare("SELECT version FROM revisions WHERE slug=? AND json_extract(data, '$.status') <> 'trashed' ORDER BY version DESC").all(slug),
     revision: (slug, version) => {
       const row = db.prepare('SELECT data FROM revisions WHERE slug=? AND version=?').get(slug, version);
       return row && JSON.parse(row.data);

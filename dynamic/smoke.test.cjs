@@ -62,7 +62,9 @@ test('public archive and end-to-end editorial workflow', { timeout:15000 }, asyn
   assert.equal(health.headers.has('strict-transport-security'), production);
   const home = await (await get('/')).text();
   assert.match(home, /Ψηφιακή Εγκυκλοπαίδεια/);
-  assert.equal([...home.matchAll(/<li><a href="\/section\//g)].length, 16);
+  assert.equal([...home.matchAll(/<li><a href="\/section\//g)].length, 17);
+  assert.match(home, /href="\/section\/articles">Άρθρα/);
+  assert.match(await (await get('/section/articles')).text(), /<h1>Άρθρα<\/h1>/);
   assert.match(home, /href="\/section\/essays">Δοκίμια/);
   const essays = await (await get('/section/essays')).text();
   for (const slug of ['i-gortunia-sto-perasma-ton-aionon', 'i-gortunia-os-fylakas-thriskeftikon-paradoseon']) {
@@ -201,9 +203,15 @@ test('public archive and end-to-end editorial workflow', { timeout:15000 }, asyn
   const complete = { ...scheduled, publishAt:'', version:'2', cover:id, coverAlt:'Δοκιμαστική φωτογραφία',
     subtitle:'Δοκιμαστικός υπότιτλος', summary:'Σύντομη περιγραφή δοκιμής',
     youtube:'https://youtu.be/dQw4w9WgXcQ?t=5',
-    body:'[Πηγή έκδοσης](https://example.org/articles?q=1&year=2026) [1]',
+    body:'[Πηγή έκδοσης](https://example.org/articles?q=1&year=2026) [1]\n\n' +
+      '[[media:' + id + ']]\n\n[[media:' + attachments[1].id + ']]\n\n' +
+      '[[youtube:https://youtu.be/xwNgVae6HNI]]\n\nΤέλος του κειμένου.',
     sources:'https://example.org | Εκδοτικός φορέας',
-    media:attachments.map(file => file.id + ' Δοκιμαστικό συνημμένο').join('\n') };
+    media:[id + ' Φωτογραφία στο κείμενο', ...attachments.map(file => file.id + ' Δοκιμαστικό συνημμένο')].join('\n') };
+  assert.equal((await post('/admin/preview', { ...complete, body:'[[youtube:https://example.org/video]]' })).status,400);
+  assert.equal((await post('/admin/preview', { ...complete, body:'[[media:' + largeId + ']]' })).status,400);
+  const inlinePreview = await (await post('/admin/preview', complete)).text();
+  assert.match(inlinePreview, /Φωτογραφία στο κείμενο[\s\S]*data-youtube="xwNgVae6HNI"[\s\S]*Τέλος του κειμένου/);
   assert.equal((await post('/admin/save', complete)).status,303);
   for (const file of attachments) {
     const url = origin + '/media/' + file.id;
@@ -229,6 +237,8 @@ test('public archive and end-to-end editorial workflow', { timeout:15000 }, asyn
   assert.match(publishedHtml, /<a href="https:\/\/example.org\/articles\?q=1&amp;year=2026">Πηγή έκδοσης<\/a>/);
   assert.match(publishedHtml, /href="#source-1"/);
   assert.match(publishedHtml, /<video controls playsinline preload="metadata"/);
+  assert.equal([...publishedHtml.matchAll(/<video controls playsinline preload="metadata"/g)].length, 1);
+  assert.match(publishedHtml, /Φωτογραφία στο κείμενο[\s\S]*<video controls[\s\S]*data-youtube="xwNgVae6HNI"[\s\S]*Τέλος του κειμένου/);
   const cards = await (await get('/section/memories')).text();
   assert.match(cards, /class="post-preview"/);
   assert.match(cards, /Δοκιμαστικός υπότιτλος/);
@@ -283,14 +293,31 @@ test('public archive and end-to-end editorial workflow', { timeout:15000 }, asyn
   assert.equal((await get('/admin/team',true)).status,403);
   assert.equal((await get('/admin/backup',true)).status,403);
   assert.equal((await get('/admin/edit?slug=historia',true)).status,403);
-  const memberDraft = { ...draft, slug:'member-workflow', version:'0' };
+  const memberForm = await (await get('/admin/edit?category=articles',true)).text();
+  assert.match(memberForm, /value="opinion">Άρθρο γνώμης/);
+  assert.match(memberForm, /διασταυρωμένα στοιχεία/);
+  assert.match(memberForm, /name="kind"[\s\S]*value="article" selected/);
+  const memberDraft = { ...draft, slug:'member-workflow', version:'0', category:'articles', kind:'opinion', author:'Δοκιμαστικός συγγραφέας' };
   assert.equal((await post('/admin/save', { ...memberDraft, status:'published' })).status,403);
   assert.equal((await post('/admin/save',memberDraft)).status,303);
+  assert.equal((await post('/admin/trash', { slug:'member-workflow', version:'1' })).status,403);
   cookie = ownerCookie;
   assert.equal((await post('/admin/team/role', { username:'test-editor', role:'publisher' })).status,303);
   cookie = memberCookie;
   assert.equal((await post('/admin/save', { ...memberDraft, status:'published', version:'1' })).status,303);
-  assert.equal((await get('/posts/member-workflow')).status,200);
+  const memberPublished = await get('/posts/member-workflow');
+  assert.equal(memberPublished.status,200);
+  assert.match(await memberPublished.text(), /Γράφει ο Δοκιμαστικός συγγραφέας/);
+  assert.match(await (await get('/section/articles')).text(), /\/posts\/member-workflow/);
+  assert.match(await (await get('/admin?q=' + encodeURIComponent('δοκιμαστικος συγγραφεας') + '&status=published',true)).text(), /slug=member-workflow/);
+  assert.equal((await post('/admin/trash', { slug:'member-workflow', version:'1' })).status,409);
+  assert.equal((await post('/admin/trash', { slug:'member-workflow', version:'2' })).status,303);
+  assert.equal((await get('/posts/member-workflow')).status,404);
+  assert.doesNotMatch(await (await get('/sitemap.xml')).text(), /member-workflow/);
+  assert.match(await (await get('/admin?trash=1',true)).text(), /Κείμενα στον κάδο \(1\)/);
+  assert.equal((await post('/admin/untrash', { slug:'member-workflow', version:'3' })).status,303);
+  assert.equal((await get('/posts/member-workflow')).status,404);
+  assert.match(await (await get('/admin/edit?slug=member-workflow',true)).text(), /value="draft" selected/);
   assert.equal((await get('/admin/team',true)).status,403);
   cookie = ownerCookie;
   assert.equal((await post('/admin/team/revoke', { username:'test-editor', confirm:'yes' })).status,303);

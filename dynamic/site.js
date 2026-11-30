@@ -30,8 +30,17 @@ if (share) {
 }
 
 const editor = document.querySelector('#body-editor');
+function insertBlock(marker, end = editor.selectionEnd) {
+  editor.setRangeText('\n\n' + marker + '\n\n', end, end, 'end');
+  editor.focus();
+}
 const markup = { bold:['**','**'], italic:['_','_'], heading:['\n\n## ','\n\n'], list:['\n\n- ','\n\n'], quote:['\n\n> ','\n\n'] };
 document.querySelectorAll('[data-format]').forEach(button => button.addEventListener('click', () => {
+  if (button.dataset.format === 'youtube') {
+    const url = prompt('Σύνδεσμος YouTube ή κωδικός βίντεο')?.trim();
+    if (url) insertBlock('[[youtube:' + url + ']]');
+    return;
+  }
   const selected = editor.value.slice(editor.selectionStart, editor.selectionEnd);
   if (button.dataset.format === 'link') {
     const url = prompt('Διεύθυνση συνδέσμου (https://…)')?.trim();
@@ -52,6 +61,7 @@ if (uploadForm) {
   const editorForm = document.querySelector('form.editor');
   const coverButton = uploadForm.querySelector('[data-cover]');
   const attachButton = uploadForm.querySelector('[data-attach]');
+  const inlineButton = uploadForm.querySelector('[data-insert-media]');
   let uploaded;
   const errors = {
     401:'Η σύνδεσή σας έληξε. Συνδεθείτε ξανά για να συνεχίσετε.',
@@ -90,6 +100,7 @@ if (uploadForm) {
         actions.hidden = false;
         coverButton.hidden = !response.headers.get('X-Media-Type')?.startsWith('image/');
         attachButton.disabled = false;
+        inlineButton.disabled = false;
       }
       uploadForm.reset();
     } catch {
@@ -97,11 +108,24 @@ if (uploadForm) {
     } finally { button.disabled = false; }
   });
 
-  attachButton?.addEventListener('click', () => {
+  function attachUpload() {
     const media = editorForm.elements.media;
-    media.value = [media.value.trim(), uploaded.id + ' ' + uploaded.title].filter(Boolean).join('\n');
+    if (!media.value.split('\n').some(line => line.trim().startsWith(uploaded.id + ' '))) {
+      media.value = [media.value.trim(), uploaded.id + ' ' + uploaded.title].filter(Boolean).join('\n');
+    }
     attachButton.disabled = true;
+  }
+
+  attachButton?.addEventListener('click', () => {
+    attachUpload();
     output.textContent = 'Το αρχείο προστέθηκε στα συνημμένα. Αποθηκεύστε το άρθρο.';
+  });
+
+  inlineButton?.addEventListener('click', () => {
+    attachUpload();
+    insertBlock('[[media:' + uploaded.id + ']]');
+    inlineButton.disabled = true;
+    output.textContent = 'Το αρχείο προστέθηκε στο κείμενο. Ελέγξτε την προεπισκόπηση.';
   });
 
   coverButton?.addEventListener('click', () => {

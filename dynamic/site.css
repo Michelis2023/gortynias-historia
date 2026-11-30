@@ -104,6 +104,16 @@ blockquote { border-inline-start:2px solid var(--accent); padding-inline:1rem; f
 .post-subtitle { margin:.3rem 0; font-weight:600; }
 .article-subtitle { margin-top:.2rem; font-size:clamp(1.2rem,3vw,1.55rem); font-weight:600; }
 .editor-upload { margin-top:1.5rem; }
+.admin-filter { display:flex; flex-wrap:wrap; align-items:end; gap:.75rem; margin-bottom:1rem; }
+.admin-filter label { flex:1 1 12rem; min-width:0; font-weight:650; }
+.admin-filter :is(input,select) { display:block; min-height:2.75rem; width:100%; padding:.45rem; color:var(--ink); background:var(--panel); border:1px solid var(--edge); border-radius:.25rem; font:inherit; }
+.admin-posts { list-style:none; padding:0; border-top:1px solid var(--edge); }
+.admin-posts li { display:flex; flex-wrap:wrap; gap:.5rem 1rem; justify-content:space-between; align-items:center; padding:.75rem .85rem; border-bottom:1px solid var(--edge); }
+.admin-posts small { display:block; color:var(--muted); }
+.admin-posts a { font-weight:650; }
+.admin-status { border:1px solid var(--edge); border-radius:1rem; padding:.1rem .7rem; font-size:.86rem; }
+.admin-trash { margin-top:2rem; }
+.reading figure img { max-width:100%; height:auto; }
 [data-upload-actions][hidden],[data-cover][hidden] { display:none; }
 @media (max-width:58rem) { .feature-grid { grid-template-columns:repeat(2,minmax(0,1fr)); } }
 @media (max-width:31rem) { .editorial-posts { grid-template-columns:1fr; } .feature-copy,.feature-credit { padding-inline:.7rem; } .credit { inset:auto .75rem .4rem .75rem; } }

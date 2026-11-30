@@ -206,11 +206,21 @@ function validate(data, old) {
     if (!row) fail(400, 'Στα αρχεία συλλογής χρειάζεται έγκυρο αναγνωριστικό και περιγραφή.');
     return { ...row, label: match[2] };
   });
+  const body = str(data, 'body', 90000).replace(/^\[\[(media|youtube):([^\r\n]+)\]\]$/gm, (_, type, value) => {
+    if (type === 'media') {
+      if (!files.some(file => file.id === value)) fail(400, 'Το αρχείο μέσα στο κείμενο πρέπει να υπάρχει και στη συλλογή αρχείων.');
+      return '[[media:' + value + ']]';
+    }
+    const id = youtubeId(value.trim());
+    if (!id) fail(400, 'Ελέγξτε τον σύνδεσμο YouTube μέσα στο κείμενο.');
+    return '[[youtube:' + id + ']]';
+  });
   return {
     slug, title, category, kind, status, publishAt: date ? new Date(date).toISOString() : new Date().toISOString(),
-    subtitle: str(data, 'subtitle', 180), summary: str(data, 'summary', 320), body: str(data, 'body', 90000), sources,
+    subtitle: str(data, 'subtitle', 180), summary: str(data, 'summary', 320), body, sources,
     tags: [...new Set(str(data, 'tags', 1000).split(',').map(value => value.trim()).filter(Boolean))].slice(0, 24),
-    youtube, cover, coverAlt, media: files, legacy: data.has('legacy') ? old?.legacy : undefined, source: old?.source, imported: old?.imported, author: old?.author, gallery: old?.gallery,
+    youtube, cover, coverAlt, media: files, legacy: data.has('legacy') ? old?.legacy : undefined, source: old?.source, imported: old?.imported,
+    author: data.has('author') ? str(data, 'author', 160) : old?.author, gallery: old?.gallery,
   };
 }
 
@@ -310,7 +320,7 @@ async function admin(req, res, path, method, upload) {
   const role = collaborators.role(sessionId);
   const owner = role === 'owner';
   const draftsOnly = role === 'editor';
-  const editorialPaths = new Set(['/admin','/admin/edit','/admin/media','/admin/upload','/admin/preview','/admin/save','/admin/restore','/admin/logout']);
+  const editorialPaths = new Set(['/admin','/admin/edit','/admin/media','/admin/upload','/admin/preview','/admin/save','/admin/restore','/admin/trash','/admin/untrash','/admin/logout']);
   if (!owner && !editorialPaths.has(path)) fail(403, 'Η ενέργεια απαιτεί λογαριασμό ιδιοκτήτη.');
   if (path === '/admin/team' && method === 'GET') {
     const roleOptions = '<label>Δικαιώματα<select name="role"><option value="editor">Συντάκτης προσχεδίων</option><option value="publisher">Συνδιαχειριστής δημοσιεύσεων</option></select></label>';
@@ -328,21 +338,44 @@ async function admin(req, res, path, method, upload) {
   }
   if (path === '/admin' && method === 'GET') {
     const quick = '<div class="toolbar"><a class="button" href="/admin/edit">Νέα καταχώριση</a>' +
+      '<a class="button" href="/admin/edit?category=articles">Νέο άρθρο</a>' +
+      '<a class="button" href="/admin/edit?category=essays">Νέο δοκίμιο</a>' +
       '<a class="button" href="/admin/edit?category=history">Ιστορικό άρθρο</a><a class="button" href="/admin/edit?category=literature">Διήγημα</a>' +
       '<a class="button" href="/admin/edit?category=memories">Ιστορία ή μαρτυρία</a><a class="button" href="/admin/media">Βιβλιοθήκη αρχείων</a></div>';
+    const params = new URL(req.url, origin).searchParams;
+    const query = str(params, 'q', 150);
+    const filter = str(params, 'status', 20);
+    const posts = store.list();
+    const statuses = { draft:'Προσχέδιο', published:'Δημοσιευμένο', scheduled:'Προγραμματισμένο' };
+    const active = posts.filter(post => post.status !== 'trashed' && (!draftsOnly || post.status === 'draft'));
+    const rows = active.map(post => ({ post, status:post.status === 'published' && !visible(post) ? 'scheduled' : post.status }))
+      .filter(({ post, status }) => (!Object.hasOwn(statuses, filter) || status === filter) &&
+        normalize([post.title, post.author, sections[post.category]].join(' ')).includes(normalize(query)))
+      .sort((a,b) => a.post.title.localeCompare(b.post.title, 'el'));
+    const trash = posts.filter(post => post.status === 'trashed');
+    const library = '<section><h2>Καταχωρίσεις</h2><form class="admin-filter" method="get" action="/admin">' +
+      p.field('Αναζήτηση τίτλου, συγγραφέα ή ενότητας', 'q', query, 'search') +
+      '<label>Κατάσταση<select name="status"><option value="">Όλες</option>' +
+      Object.entries(statuses).filter(([key]) => !draftsOnly || key === 'draft').map(([key,label]) =>
+        '<option value="' + key + '"' + (filter === key ? ' selected' : '') + '>' + label + '</option>').join('') +
+      '</select></label><button>Αναζήτηση</button></form>' +
+      (rows.length ? '<ul class="admin-posts">' + rows.map(({post,status}) =>
+        '<li><div><a href="/admin/edit?slug=' + post.slug + '">' + p.escape(post.title) + '</a><small>' +
+        p.escape(sections[post.category]) + '</small></div><span class="admin-status">' + statuses[status] + '</span></li>').join('') +
+        '</ul>' : '<p>Δεν βρέθηκαν καταχωρίσεις.</p>') + '</section>' +
+      (draftsOnly ? '' : '<section><h2>Κάδος</h2><details' + (params.has('trash') ? ' open' : '') + '><summary>Κείμενα στον κάδο (' + trash.length + ')</summary>' +
+        '<ul class="admin-posts">' + trash.map(post => '<li><span>' + p.escape(post.title) + '</span>' +
+          form('/admin/untrash', '<input type="hidden" name="slug" value="' + post.slug + '"><input type="hidden" name="version" value="' + post.version + '">', 'Επαναφορά σε προσχέδιο') +
+          '</li>').join('') + '</ul></details></section>');
     if (!owner) return html(res, '<div class="wrap page"><h1>Διαχείριση δημοσιεύσεων</h1><p>' + roles[role] + '</p>' + quick +
-      form('/admin/logout','', 'Αποσύνδεση') + '<h2>Καταχωρίσεις</h2><ul>' + store.list()
-        .filter(post => !draftsOnly || post.status === 'draft')
-        .map(post => '<li><a href="/admin/edit?slug=' + post.slug + '">' + p.escape(post.title) + '</a></li>').join('') + '</ul></div>', meta);
+      library + form('/admin/logout','', 'Αποσύνδεση') + '</div>', meta);
     const submissions = db.prepare('SELECT * FROM submissions').all();
     const rankings = db.prepare("SELECT slug,SUM(total) AS total FROM views WHERE day >= date('now','-30 days') GROUP BY slug ORDER BY total DESC LIMIT 10").all();
     return html(res, '<div class="wrap page"><h1>Διαχείριση αρχείου</h1>' + quick + '<div class="toolbar"><a class="button" href="/admin/team">Συνεργάτες</a>' +
       '<a class="button" href="/admin/backup">Λήψη αντιγράφου βάσης</a>' +
       (copies ? '<a class="button" href="/admin/snapshots">Αποθηκευμένα αντίγραφα</a>' : '') +
-      form('/admin/logout', '', 'Αποσύνδεση') + '</div><h2>Καταχωρίσεις</h2><ul>' +
-      store.list().map(post => '<li><a href="/admin/edit?slug=' + post.slug + '">' + p.escape(post.title) + '</a> · ' +
-        (visible(post) ? 'Δημοσιευμένο' : post.status === 'draft' ? 'Προσχέδιο' : 'Προγραμματισμένο') + '</li>').join('') +
-      '</ul><h2>Αρχική σελίδα</h2>' + form('/admin/settings', p.area('Εισαγωγή', 'intro', setting('intro'), 'maxlength="1200"') + p.field('Σύνδεσμος εγγραφής στο δελτίο', 'newsletter', setting('newsletter'), 'url'), 'Αποθήκευση αρχικής') +
+      form('/admin/logout', '', 'Αποσύνδεση') + '</div>' + library +
+      '<h2>Αρχική σελίδα</h2>' + form('/admin/settings', p.area('Εισαγωγή', 'intro', setting('intro'), 'maxlength="1200"') + p.field('Σύνδεσμος εγγραφής στο δελτίο', 'newsletter', setting('newsletter'), 'url'), 'Αποθήκευση αρχικής') +
       '<h2>Κατηγορίες</h2><details><summary>Προσθήκη ή μετονομασία κατηγορίας</summary>' +
       '<ul>' + Object.entries(sections).map(([key,label]) => '<li>' + p.escape(label) + ' · <code>' + key + '</code></li>').join('') + '</ul>' +
       form('/admin/category', p.field('Αναγνωριστικό κατηγορίας', 'key', '', 'text', 'required pattern="[a-z0-9\\-]{1,40}"') +
@@ -359,10 +392,11 @@ async function admin(req, res, path, method, upload) {
     const params = new URL(req.url, origin).searchParams;
     const slug = params.get('slug');
     const category = params.get('category');
-    const post = slug ? store.get(slug) : { category, kind: category === 'memories' ? 'testimony' : category === 'literature' ? 'literature' : 'research', status:'draft' };
-    if (!post) fail(404, 'Η καταχώριση δεν βρέθηκε.');
+    const suggestedKinds = new Map([['memories', 'testimony'], ['literature', 'literature'], ['articles', 'article'], ['essays', 'essay']]);
+    const post = slug ? store.get(slug) : { category, kind: suggestedKinds.get(category) ?? 'research', status:'draft' };
+    if (!post || post.status === 'trashed') fail(404, 'Η καταχώριση δεν βρέθηκε. Ελέγξτε τον κάδο.');
     if (draftsOnly && post.status !== 'draft') fail(403, 'Ο συντάκτης επεξεργάζεται μόνο προσχέδια.');
-    return html(res, p.edit(post, slug && !draftsOnly ? store.revisions(slug) : [], draftsOnly, uploadLimits), meta);
+    return html(res, p.edit(post, slug && !draftsOnly ? store.revisions(slug) : [], draftsOnly, uploadLimits, params.has('saved')), meta);
   }
   if (copies && path === '/admin/snapshots' && method === 'GET') {
     return html(res, '<div class="wrap page"><h1>Αποθηκευμένα αντίγραφα</h1><p>Έως τρία αντίγραφα στον μόνιμο τόμο.</p>' +
@@ -484,22 +518,33 @@ async function admin(req, res, path, method, upload) {
     return redirect(res, '/admin');
   }
   const slug = str(data, 'slug', 81);
+  if (path === '/admin/trash' || path === '/admin/untrash') {
+    if (draftsOnly) fail(403, 'Η διαχείριση του κάδου απαιτεί δικαίωμα δημοσίευσης.');
+    const post = store.get(slug);
+    if (!post) fail(404, 'Η καταχώριση δεν βρέθηκε.');
+    const restoring = path === '/admin/untrash';
+    if (restoring !== (post.status === 'trashed')) fail(409, 'Η κατάσταση της καταχώρισης έχει αλλάξει.');
+    const { slug: postSlug, version, ...article } = post;
+    store.save(postSlug, { ...article, status:restoring ? 'draft' : 'trashed' }, Number(data.get('version')));
+    return redirect(res, restoring ? '/admin/edit?slug=' + postSlug + '&saved=1' : '/admin?trash=1');
+  }
   if (path === '/admin/restore') {
     if (draftsOnly) fail(403, 'Η επαναφορά απαιτεί δικαίωμα δημοσίευσης.');
     const previous = store.revision(slug, Number(data.get('version')));
-    if (!previous) fail(404, 'Η έκδοση δεν βρέθηκε.');
+    if (!previous || previous.status === 'trashed' || store.get(slug)?.status === 'trashed') fail(404, 'Η έκδοση δεν βρέθηκε.');
     store.save(slug, previous, Number(data.get('expected')));
     return redirect(res, '/admin/edit?slug=' + slug);
   }
   if (path === '/admin/save' || path === '/admin/preview') {
     const previous = store.get(slug);
+    if (previous?.status === 'trashed') fail(409, 'Επαναφέρετε πρώτα την καταχώριση από τον κάδο.');
     const post = validate(data, previous);
     if (draftsOnly && ((previous && previous.status !== 'draft') || post.status !== 'draft')) fail(403, 'Ο συντάκτης επεξεργάζεται μόνο προσχέδια.');
     if (path === '/admin/preview') {
       return html(res, p.article(post, archiveText(post), [], origin, true) + p.previewCard(withTeaser(post)), meta);
     }
     store.save(slug, post, Number(data.get('version')));
-    return redirect(res, '/admin/edit?slug=' + slug);
+    return redirect(res, '/admin/edit?slug=' + slug + '&saved=1');
   }
   fail(404, 'Η σελίδα δεν βρέθηκε.');
 }

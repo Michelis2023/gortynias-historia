@@ -26,6 +26,27 @@ test('imported essays suppress the old HTML source while preserving other source
   } finally { archive.db.close(); }
 });
 
+test('reader links omit repository code and keep readable external sources', () => {
+  const { link, article } = require('./pages.cjs');
+  const code = 'https://github.com/account/repository/blob/main/index.html';
+  const published = 'https://account.github.io/repository/index.html';
+  const document = 'https://github.com/account/repository/blob/main/research.pdf';
+  assert.equal(link(code), '');
+  assert.equal(link('https://raw.githubusercontent.com/account/repository/main/index.html'), '');
+  assert.equal(link('https://gitlab.com/account/repository/-/blob/main/index.html'), '');
+  assert.equal(link('https://bitbucket.org/account/repository/src/main/index.html'), '');
+  assert.equal(link(published), published);
+  assert.equal(link(document), document);
+  const html = article({
+    slug:'demo', category:'essays', kind:'essay', title:'Δοκιμή',
+    body:'[Κώδικας](' + code + ') και [Δημοσιευμένο κείμενο](' + published + ')',
+    sources:[code, published + ' | Δημοσιευμένο κείμενο'],
+  }, '', [], 'https://example.test');
+  assert.ok(html.includes('Κώδικας και'));
+  assert.ok(html.includes('href="' + published + '"'));
+  assert.ok(!html.includes(code));
+});
+
 test('public archive and end-to-end editorial workflow', { timeout:15000 }, async t => {
   const socket = createServer();
   socket.listen(0, '127.0.0.1');

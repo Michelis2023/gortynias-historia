@@ -13,12 +13,33 @@ function escape(value = '') {
   return String(value).replace(/[&<>"']/g, char => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[char]);
 }
 
+function repositoryCode(url) {
+  const host = url.hostname.replace(/^www\./, '');
+  let path = url.pathname;
+  try { path = decodeURIComponent(path); } catch {}
+  const readableDocument = /\.(?:md|markdown|pdf|rst|adoc)\/?$/i.test(path);
+  if (['raw.githubusercontent.com', 'raw.github.com', 'gist.githubusercontent.com'].includes(host)) return true;
+  if (host === 'github.com') {
+    return /^\/[^/]+\/[^/]+\/(?:raw|blame|tree|commit|compare)(?:\/|$)/i.test(path) ||
+      (!readableDocument && /^\/[^/]+\/[^/]+\/blob(?:\/|$)/i.test(path));
+  }
+  if (host === 'gitlab.com') {
+    return /\/-\/(?:raw|blame|tree|commit|compare)(?:\/|$)/i.test(path) ||
+      (!readableDocument && /\/-\/blob(?:\/|$)/i.test(path));
+  }
+  if (host === 'bitbucket.org' || host === 'codeberg.org') {
+    return /^\/[^/]+\/[^/]+\/(?:raw|blame|commits?)(?:\/|$)/i.test(path) ||
+      (!readableDocument && /^\/[^/]+\/[^/]+\/src(?:\/|$)/i.test(path));
+  }
+  return false;
+}
+
 function link(value = '') {
   if (/^\/(?:|submit|(?:posts|section)\/[a-z0-9-]{1,80}|media\/[a-f0-9]{32})$/.test(value)) return value;
   try {
     const url = new URL(value);
     if (url.hostname === 'michelis2023.github.io' && /^\/gortynias-historia(?:\/|$)/i.test(url.pathname)) return '';
-    if (['http:', 'https:'].includes(url.protocol)) return url.href;
+    if (['http:', 'https:'].includes(url.protocol) && !repositoryCode(url)) return url.href;
   } catch {}
   return '';
 }
@@ -43,7 +64,7 @@ function rich(value = '', sources = [], renderBlock = () => '') {
     for (const match of text.matchAll(/\[([^\]\n]+)\]\((\S+?)\)/g)) {
       html += format(text.slice(offset, match.index));
       const url = link(match[2]);
-      html += url ? '<a href="' + escape(url) + '">' + escape(match[1]) + '</a>' : escape(match[0]);
+      html += url ? '<a href="' + escape(url) + '">' + escape(match[1]) + '</a>' : escape(match[1]);
       offset = match.index + match[0].length;
     }
     return html + format(text.slice(offset));

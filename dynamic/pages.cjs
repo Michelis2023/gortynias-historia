@@ -78,7 +78,11 @@ function layout(content, { origin, path = '/', heading = '', description = subti
     '<link rel="stylesheet" href="/site.css"><link rel="manifest" href="/manifest.webmanifest"><link rel="icon" type="image/png" href="/icons/192.png?v=2"><link rel="apple-touch-icon" href="/icons/192.png?v=2"><meta name="theme-color" content="#17372d">' +
     '<link rel="alternate" type="application/rss+xml" href="/rss.xml"><script src="/site.js" defer></script></head><body>' +
     '<a class="skip" href="#main">Μετάβαση στο περιεχόμενο</a><header class="top"><div class="wrap bar"><a class="brand" href="/"><img src="/icons/192.png?v=2" width="46" height="46" alt=""><span>Γορτυνία<small>Gortynias Historia</small></span></a>' +
-    '<nav aria-label="Κεντρική πλοήγηση"><a href="/">Αρχική</a><a href="/section/history">Ιστορία</a><a href="/section/villages">Χωριά</a><a href="/section/memories">Αφηγήσεις</a><a href="/section/archive">Αρχείο</a><a href="/search">Αναζήτηση</a></nav>' +
+    '<nav aria-label="Κεντρική πλοήγηση"><details class="section-menu"><summary>Ενότητες</summary><ul id="site-sections">' +
+    Object.entries(sections).map(([key,label]) => {
+      const href = '/section/' + key;
+      return '<li><a href="' + href + '"' + (path === href ? ' aria-current="page"' : '') + '>' + escape(label) + '</a></li>';
+    }).join('') + '</ul></details><a class="header-search" href="/search">Αναζήτηση</a></nav>' +
     '<button type="button" data-theme aria-label="Εναλλαγή φωτεινής και σκοτεινής εμφάνισης">◐</button></div></header>' +
     '<main id="main">' + content + '</main><footer><div class="wrap bar"><span>Έμπνευση και δημιουργία <strong>' + escape(projectCreator) + '</strong></span><a href="/rss.xml">RSS</a><a href="/privacy">Ιδιωτικότητα</a><a href="/submit">Στείλτε υλικό</a><a href="/admin">Διαχείριση</a></div></footer></body></html>';
 }
@@ -193,8 +197,6 @@ function home(posts, popular, intro, newsletter, welcome, brandStory) {
       (brandStory ? ' <span>·</span> <a href="/posts/' + brandStory.slug + '">Το γεφύρι στο σήμα μας</a>' : '') + '</p>' : '') +
     '<section id="sections"><h2>Ανακαλύψτε τη Γορτυνία</h2>' + sectionHighlights() + '</section>' +
     '<section><h2>Πρόσφατες δημοσιεύσεις</h2>' + latestPosts(posts) + '</section>' +
-    '<section><h2>Όλες οι θεματικές ενότητες</h2><ul class="topics">' + Object.entries(sections).map(([key,label]) =>
-      '<li><a href="/section/' + key + '">' + escape(label) + '</a></li>').join('') + '</ul></section>' +
     (popular.length ? '<section><h2>Δημοφιλείς καταχωρίσεις</h2>' + cards(popular) + '</section>' : '') +
     (newsletter ? '<section><h2>Ενημερωτικό δελτίο</h2><a class="button" href="' + escape(newsletter) + '">Εγγραφή στο δελτίο</a></section>' : '') + '</div>';
 }

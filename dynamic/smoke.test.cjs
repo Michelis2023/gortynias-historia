@@ -62,7 +62,12 @@ test('public archive and end-to-end editorial workflow', { timeout:15000 }, asyn
   assert.equal(health.headers.has('strict-transport-security'), production);
   const home = await (await get('/')).text();
   assert.match(home, /Ψηφιακή Εγκυκλοπαίδεια/);
-  assert.equal([...home.matchAll(/<li><a href="\/section\//g)].length, 17);
+  const menu = home.match(/<details class="section-menu"><summary>Ενότητες<\/summary><ul id="site-sections">([\s\S]*?)<\/ul><\/details>/)?.[1];
+  assert.ok(menu, 'The main header contains the section menu');
+  const menuLinks = [...menu.matchAll(/<li><a href="\/section\/([^"]+)"/g)].map(match => match[1]);
+  assert.deepEqual(menuLinks, Object.keys(require('./catalog.cjs').defaults));
+  assert.doesNotMatch(home, /Όλες οι θεματικές ενότητες/);
+  assert.match(await (await get('/section/essays')).text(), /<a href="\/section\/essays" aria-current="page">Δοκίμια/);
   assert.match(home, /href="\/section\/articles">Άρθρα/);
   assert.match(await (await get('/section/articles')).text(), /<h1>Άρθρα<\/h1>/);
   assert.match(home, /href="\/section\/essays">Δοκίμια/);

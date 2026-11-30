@@ -13,6 +13,18 @@ theme?.addEventListener('click', () => {
   try { localStorage.setItem('theme', next); } catch {}
 });
 
+const sectionMenu = document.querySelector('.section-menu');
+if (sectionMenu) {
+  document.addEventListener('keydown', event => {
+    if (event.key !== 'Escape' || !sectionMenu.open) return;
+    sectionMenu.open = false;
+    sectionMenu.querySelector('summary').focus();
+  });
+  document.addEventListener('click', event => {
+    if (sectionMenu.open && !sectionMenu.contains(event.target)) sectionMenu.open = false;
+  });
+}
+
 const share = document.querySelector('[data-share]');
 if (share) {
   share.hidden = !navigator.share && !navigator.clipboard;

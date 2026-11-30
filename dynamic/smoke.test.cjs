@@ -22,7 +22,18 @@ test('public archive and end-to-end editorial workflow', { timeout:15000 }, asyn
   const secret = 'strict-local-smoke-password-456';
   const serviceDirectory = await mkdtemp(join(tmpdir(), 'gortynia-snapshot-test-'));
   const server = spawn(process.execPath, [join(__dirname, 'server.cjs')], {
-    env:{ ...process.env, RENDER:production ? 'true' : '', HOST:'127.0.0.1', PORT:String(port), PUBLIC_ORIGIN:publicOrigin, DATA_FILE:join(serviceDirectory, 'archive.sqlite'), ADMIN_PASSWORD:secret },
+    env:{
+      ...process.env,
+      RENDER:production ? 'true' : '',
+      HOST:'127.0.0.1',
+      PORT:String(port),
+      PUBLIC_ORIGIN:publicOrigin,
+      DATA_FILE:join(serviceDirectory, 'archive.sqlite'),
+      ADMIN_PASSWORD:secret,
+      TURSO_DATABASE_URL:'',
+      TURSO_AUTH_TOKEN:'',
+      REQUIRE_DURABLE_CLOUD:'',
+    },
     stdio:['ignore','pipe','pipe'],
   });
   t.after(async () => {

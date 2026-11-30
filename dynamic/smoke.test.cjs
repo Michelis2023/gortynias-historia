@@ -10,6 +10,22 @@ const { DatabaseSync } = require('node:sqlite');
 const { mkdtemp, writeFile, rm } = require('node:fs/promises');
 const { tmpdir } = require('node:os');
 
+test('imported essays suppress the old HTML source while preserving other sources', () => {
+  const { openStore } = require('./store.cjs');
+  const archive = openStore(':memory:');
+  try {
+    const slug = 'i-gortunia-sto-perasma-ton-aionon';
+    const original = 'https://github.com/Michelis2023/meletemata-istoria-politismos/blob/main/' + slug + '.html | Μελετήματα';
+    const bibliography = 'https://example.org/reference | Βιβλιογραφία';
+    const body = 'Το κείμενο του δοκιμίου.';
+    const saved = archive.save(slug, { body, sources:[original, bibliography] }, 0);
+    assert.deepEqual(saved.sources, [bibliography]);
+    assert.deepEqual(archive.revision(slug, 1).sources, [bibliography]);
+    assert.equal(archive.get(slug).body, body);
+    assert.deepEqual(archive.save('another-essay', { sources:[original] }, 0).sources, [original]);
+  } finally { archive.db.close(); }
+});
+
 test('public archive and end-to-end editorial workflow', { timeout:15000 }, async t => {
   const socket = createServer();
   socket.listen(0, '127.0.0.1');
@@ -77,7 +93,8 @@ test('public archive and end-to-end editorial workflow', { timeout:15000 }, asyn
     const essay = await (await get('/posts/' + slug)).text();
     assert.match(essay, /Γράφει ο Μιχαήλ Σωτηρίου Μιχαλακόπουλος/);
     assert.match(essay, /property="og:description"/);
-    assert.ok(essay.includes('/meletemata-istoria-politismos/blob/main/' + slug + '.html'), slug);
+    assert.doesNotMatch(essay, /github\.com\/Michelis2023\/meletemata-istoria-politismos\/blob\//, slug);
+    assert.doesNotMatch(essay, /<h2>Πηγές<\/h2>/, slug);
   }
   for (const [path, destination] of [['/original', '/section/archive'], ['/index.html', '/']]) {
     const formerAddress = await fetch(origin + path, { redirect:'manual' });

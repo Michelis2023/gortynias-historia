@@ -4,12 +4,16 @@ const { DatabaseSync } = require('node:sqlite');
 const { mkdirSync, readFileSync } = require('node:fs');
 const { dirname, join } = require('node:path');
 const { legacy } = require('./catalog.cjs');
+const essays = require('./gortynia-essays.json');
+const essaySourceUrls = new Map(essays.map(({ slug }) => [
+  slug, 'https://github.com/Michelis2023/meletemata-istoria-politismos/blob/main/' + slug + '.html',
+]));
 const researchSeries = [
   ['gortynia-research-2026-11', require('./gortynia-research-2026-11.json')],
   ['gortynia-research-second-series', require('./gortynia-research-second-series.json')],
   ['gortynia-research-third-series', require('./gortynia-research-third-series.json')],
   ['gortynia-research-fourth-series', require('./gortynia-research-fourth-series.json')],
-  ['gortynia-author-essays', require('./gortynia-essays.json')],
+  ['gortynia-author-essays', essays],
 ];
 
 function openStore(path) {
@@ -39,13 +43,21 @@ function openStore(path) {
     }
   }
 
+  function decodeData(slug, raw) {
+    const data = JSON.parse(raw);
+    if (slug === 'vivliografia' && data.title === 'Οι πηγές του αρχικού ιστοτόπου') {
+      data.title = legacy.find(([key]) => key === slug)[2];
+    }
+    const originalEssay = essaySourceUrls.get(slug);
+    if (originalEssay && data.sources) {
+      data.sources = data.sources.filter(source => source.split(' | ', 1)[0].trim() !== originalEssay);
+    }
+    return data;
+  }
+
   function decode(row) {
     if (!row) return undefined;
-    const data = JSON.parse(row.data);
-    if (row.slug === 'vivliografia' && data.title === 'Οι πηγές του αρχικού ιστοτόπου') {
-      data.title = legacy.find(([slug]) => slug === row.slug)[2];
-    }
-    return { ...data, slug: row.slug, version: row.version };
+    return { ...decodeData(row.slug, row.data), slug: row.slug, version: row.version };
   }
 
   function get(slug) {
@@ -122,7 +134,7 @@ function openStore(path) {
     revisions: slug => db.prepare("SELECT version FROM revisions WHERE slug=? AND json_extract(data, '$.status') <> 'trashed' ORDER BY version DESC").all(slug),
     revision: (slug, version) => {
       const row = db.prepare('SELECT data FROM revisions WHERE slug=? AND version=?').get(slug, version);
-      return row && JSON.parse(row.data);
+      return row && decodeData(slug, row.data);
     },
   };
 }

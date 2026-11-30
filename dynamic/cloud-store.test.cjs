@@ -19,11 +19,13 @@ test('archive survives empty local disk and rejects stale saves', async t => {
   const remote = new DatabaseSync(':memory:');
   databases.push(remote);
   let puts = 0;
+  let largestPipeline = 0;
   let rejectWrite = false;
   const request = async (url, options) => {
     assert.equal(url.href,'https://example.turso.io/v2/pipeline');
     assert.equal(options.headers.authorization,'Bearer test-token');
     const { requests } = JSON.parse(options.body);
+    largestPipeline = Math.max(largestPipeline, requests.length);
     function value(cell) {
       if (cell.type === 'blob') return Buffer.from(cell.base64,'base64');
       return cell.type === 'integer' ? Number(cell.value) : cell.value;
@@ -63,11 +65,12 @@ test('archive survives empty local disk and rejects stale saves', async t => {
   const first = new DatabaseSync(firstPath);
   databases.push(first);
   first.exec('CREATE TABLE test (content BLOB)');
-  const media = randomBytes(550000);
+  const media = randomBytes(32 * 1024 * 1024);
   first.prepare('INSERT INTO test VALUES(?)').run(media);
   await writeFile(join(folder,'first','snapshots','1796020000000.sqlite'),'snapshot');
   await original.persist(first);
-  assert.ok(puts >= 4);
+  assert.ok(puts >= 128);
+  assert.equal(largestPipeline, 4);
   const stale = make(secondPath);
   await stale.restore();
   const second = new DatabaseSync(secondPath);
@@ -87,3 +90,4 @@ test('archive survives empty local disk and rejects stale saves', async t => {
   databases.push(third);
   assert.equal(third.prepare('SELECT content FROM test').get().content,'new version');
 });
+

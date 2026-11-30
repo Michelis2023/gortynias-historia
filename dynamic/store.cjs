@@ -7,6 +7,7 @@ const { legacy } = require('./catalog.cjs');
 const researchSeries = [
   ['gortynia-research-2026-11', require('./gortynia-research-2026-11.json')],
   ['gortynia-research-second-series', require('./gortynia-research-second-series.json')],
+  ['gortynia-research-third-series', require('./gortynia-research-third-series.json')],
 ];
 
 function openStore(path) {

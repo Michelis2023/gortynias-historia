@@ -55,8 +55,8 @@ if (uploadForm) {
   let uploaded;
   const errors = {
     401:'Η σύνδεσή σας έληξε. Συνδεθείτε ξανά για να συνεχίσετε.',
-    413:'Το αρχείο υπερβαίνει τα 16 MiB.',
     415:'Ο τύπος του αρχείου δεν υποστηρίζεται.',
+    429:'Γίνεται ήδη μεταφόρτωση. Δοκιμάστε ξανά σε λίγο.',
     507:'Ο διαθέσιμος χώρος του αρχείου δεν επαρκεί.',
   };
 
@@ -64,8 +64,11 @@ if (uploadForm) {
     event.preventDefault();
     const file = uploadForm.elements.file.files[0];
     if (!file) return;
-    if (file.size > Number(uploadForm.dataset.limit)) {
-      output.textContent = errors[413];
+    const isVideo = file.type === 'video/mp4' || /\.mp4$/i.test(file.name);
+    const limit = Number(isVideo ? uploadForm.dataset.videoLimit : uploadForm.dataset.limit);
+    const tooLarge = 'Το αρχείο υπερβαίνει τα ' + limit / (1024 * 1024) + ' MiB.';
+    if (file.size > limit) {
+      output.textContent = tooLarge;
       return;
     }
     button.disabled = true;
@@ -74,7 +77,7 @@ if (uploadForm) {
     try {
       const response = await fetch('/admin/upload', { method:'POST', headers:{ 'Content-Type':file.type || 'application/octet-stream' }, body:file });
       if (!response.ok) {
-        output.textContent = errors[response.status] || 'Η αποθήκευση δεν επιβεβαιώθηκε. Δοκιμάστε ξανά.';
+        output.textContent = response.status === 413 ? tooLarge : errors[response.status] || 'Η αποθήκευση δεν επιβεβαιώθηκε. Δοκιμάστε ξανά.';
         return;
       }
       const id = (await response.text()).trim();

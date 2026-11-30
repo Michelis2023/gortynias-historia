@@ -7,6 +7,7 @@ const { dirname, join } = require('node:path');
 const { tmpdir } = require('node:os');
 
 const chunkSize = 256 * 1024;
+const pipelineSize = 4;
 const maxSize = 128 * 1024 * 1024;
 const digest = bytes => createHash('sha256').update(bytes).digest('hex');
 
@@ -33,8 +34,7 @@ function cloudStore(uri, token, path, request = fetch) {
   function connect() {
     let baton = null;
     let target = endpoint;
-    return async (sql, args = []) => {
-      const requests = sql ? [{ type:'execute', stmt:{ sql, args:args.map(encode) } }] : [{ type:'close' }];
+    async function pipeline(requests) {
       let response;
       try {
         response = await request(target, {
@@ -60,12 +60,23 @@ function cloudStore(uri, token, path, request = fetch) {
         }
         target = next;
       }
-      if (!sql) return;
-      const result = body.results?.[0];
-      if (result?.type !== 'ok' || result.response?.type !== 'execute') throw new Error('Turso statement failed: ' + (result?.error?.code || 'UNKNOWN'));
-      const rows = result.response.result;
-      return { rows:rows.rows.map(row => row.map(decode)), changes:rows.affected_row_count };
-    };
+      return body.results;
+    }
+
+    async function batch(statements) {
+      const requests = statements.map(([sql, args = []]) => ({ type:'execute', stmt:{ sql, args:args.map(encode) } }));
+      const results = await pipeline(requests);
+      if (results?.length !== statements.length) throw new Error('Invalid Turso pipeline response');
+      return results.map(result => {
+        if (result?.type !== 'ok' || result.response?.type !== 'execute') throw new Error('Turso statement failed: ' + (result?.error?.code || 'UNKNOWN'));
+        const rows = result.response.result;
+        return { rows:rows.rows.map(row => row.map(decode)), changes:rows.affected_row_count };
+      });
+    }
+
+    const sql = async (statement, args) => statement ? (await batch([[statement, args]]))[0] : pipeline([{ type:'close' }]);
+    sql.batch = batch;
+    return sql;
   }
 
   async function transaction(begin, action) {
@@ -93,18 +104,23 @@ function cloudStore(uri, token, path, request = fetch) {
       head = (await query('SELECT generation FROM archive_head WHERE id=1')).rows[0][0];
       const manifest = (await query('SELECT file,part,digest,length(payload) FROM archive_chunks ORDER BY file,part')).rows;
       if (manifest.reduce((n,row) => n + row[3],0) > maxSize) throw new Error('Cloud archive exceeds capacity');
-      const files = new Map();
-      for (const [file, part, hash, size] of manifest) {
-        if (!valid.test(file) || size <= 0 || size > chunkSize) throw new Error('Malformed archive manifest');
-        if (!files.has(file)) files.set(file, []);
-        if (part !== files.get(file).length) throw new Error('Non-contiguous archive parts');
-        const payload = (await query('SELECT payload FROM archive_chunks WHERE file=? AND part=?', [file,part])).rows[0]?.[0];
-        if (!Buffer.isBuffer(payload) || digest(payload) !== hash) throw new Error('Corrupt archive chunk');
-        files.get(file).push(payload);
-        previous.set(file + ':' + part, hash);
+      const parts = new Map();
+      for (let offset = 0; offset < manifest.length; offset += pipelineSize) {
+        const group = manifest.slice(offset, offset + pipelineSize);
+        const results = await query.batch(group.map(([file, part]) =>
+          ['SELECT payload FROM archive_chunks WHERE file=? AND part=?', [file, part]]));
+        for (const [index, [file, part, hash, size]] of group.entries()) {
+          if (!valid.test(file) || size <= 0 || size > chunkSize) throw new Error('Malformed archive manifest');
+          if (part !== (parts.get(file) || 0)) throw new Error('Non-contiguous archive parts');
+          const payload = results[index].rows[0]?.[0];
+          if (!Buffer.isBuffer(payload) || payload.length !== size || digest(payload) !== hash) throw new Error('Corrupt archive chunk');
+          const destination = file === 'archive' ? path : join(directory, file);
+          await writeFile(destination, payload, { flag:part === 0 ? 'w' : 'a', mode:0o600 });
+          parts.set(file, part + 1);
+          previous.set(file + ':' + part, hash);
+        }
       }
-      if (head && !files.has('archive')) throw new Error('Remote archive is missing its main database');
-      for (const [file, parts] of files) await writeFile(file === 'archive' ? path : join(directory,file), Buffer.concat(parts), { mode:0o600 });
+      if (head && !parts.has('archive')) throw new Error('Remote archive is missing its main database');
     });
   }
 
@@ -138,8 +154,10 @@ function cloudStore(uri, token, path, request = fetch) {
           const [file,part] = id.split(':');
           await sql('DELETE FROM archive_chunks WHERE file=? AND part=?',[file,Number(part)]);
         }
-        for (const row of changed) {
-          await sql('INSERT INTO archive_chunks VALUES(?,?,?,?) ON CONFLICT(file,part) DO UPDATE SET digest=excluded.digest,payload=excluded.payload',row);
+        for (let offset = 0; offset < changed.length; offset += pipelineSize) {
+          await sql.batch(changed.slice(offset, offset + pipelineSize).map(row => [
+            'INSERT INTO archive_chunks VALUES(?,?,?,?) ON CONFLICT(file,part) DO UPDATE SET digest=excluded.digest,payload=excluded.payload', row,
+          ]));
         }
       });
       head++;
@@ -151,3 +169,4 @@ function cloudStore(uri, token, path, request = fetch) {
 }
 
 module.exports = { cloudStore };
+

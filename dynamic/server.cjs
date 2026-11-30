@@ -47,7 +47,7 @@ const legacy = new Map([...original.toString().matchAll(/<section id="([^"]+)"[^
 }));
 
 const socialImages = new Map();
-const maxUpload = 16 * 1024 * 1024;
+const uploadLimits = { other:16 * 1024 * 1024, video:32 * 1024 * 1024 };
 const uploadAliases = { 'audio/x-wav':'audio/wav', 'audio/vnd.wave':'audio/wav', 'audio/mp3':'audio/mpeg' };
 const legacyTeasers = new Map([...legacy].map(([slug, content]) => {
   const paragraphs = [...content.matchAll(/<p>([\s\S]*?)<\/p>/g)].map(match =>
@@ -232,7 +232,18 @@ function rate(req, type, limit) {
   db.prepare('INSERT INTO logins VALUES(?,1,?) ON CONFLICT(address) DO UPDATE SET attempts=attempts+1').run(id, now + 900000);
 }
 
-async function admin(req, res, path, method) {
+async function readUpload(req) {
+  const declared = (req.headers['content-type'] || '').split(';')[0].trim().toLowerCase();
+  const reported = Object.hasOwn(uploadAliases, declared) ? uploadAliases[declared] : declared;
+  const mayBeVideo = !reported || reported === 'application/octet-stream' || reported === 'video/mp4';
+  const bytes = await read(req, mayBeVideo ? uploadLimits.video : uploadLimits.other);
+  const type = identify(bytes);
+  if (!type || (reported && reported !== 'application/octet-stream' && type !== reported)) fail(415, 'Μη αποδεκτός τύπος αρχείου.');
+  if (type !== 'video/mp4' && bytes.length > uploadLimits.other) fail(413, 'Το αρχείο υπερβαίνει το όριο μεγέθους.');
+  return { bytes, type };
+}
+
+async function admin(req, res, path, method, upload) {
   const sessionId = session(req);
   const meta = { privatePage: true, heading: 'Διαχείριση' };
   if (path === '/admin/activate' && method === 'GET') {
@@ -331,7 +342,7 @@ async function admin(req, res, path, method) {
     const post = slug ? store.get(slug) : { category, kind: category === 'memories' ? 'testimony' : category === 'literature' ? 'literature' : 'research', status:'draft' };
     if (!post) fail(404, 'Η καταχώριση δεν βρέθηκε.');
     if (draftsOnly && post.status !== 'draft') fail(403, 'Ο συντάκτης επεξεργάζεται μόνο προσχέδια.');
-    return html(res, p.edit(post, slug && !draftsOnly ? store.revisions(slug) : [], draftsOnly, maxUpload), meta);
+    return html(res, p.edit(post, slug && !draftsOnly ? store.revisions(slug) : [], draftsOnly, uploadLimits), meta);
   }
   if (copies && path === '/admin/snapshots' && method === 'GET') {
     return html(res, '<div class="wrap page"><h1>Αποθηκευμένα αντίγραφα</h1><p>Έως τρία αντίγραφα στον μόνιμο τόμο.</p>' +
@@ -353,16 +364,12 @@ async function admin(req, res, path, method) {
   }
   if (path === '/admin/media' && method === 'GET') {
     const files = db.prepare('SELECT id,type,length(data) AS size FROM media ORDER BY rowid DESC').all();
-    return html(res, '<div class="wrap page"><h1>Βιβλιοθήκη αρχείων</h1><p>Έως 16 MiB ανά αρχείο. JPEG, PNG, WebP, MP3, WAV, MP4 ή PDF.</p>' +
-      p.uploadForm(maxUpload) + '<ul>' +
+    return html(res, '<div class="wrap page"><h1>Βιβλιοθήκη αρχείων</h1>' +
+      p.uploadForm(uploadLimits) + '<ul>' +
       files.map(file => '<li><a href="/media/' + file.id + '"><code>' + file.id + '</code></a> · ' + file.type + ' · ' + Math.ceil(file.size / 1024) + ' KiB</li>').join('') + '</ul></div>', meta);
   }
   if (path === '/admin/upload' && method === 'POST') {
-    const bytes = await read(req, maxUpload);
-    const type = identify(bytes);
-    const declared = (req.headers['content-type'] || '').split(';')[0].trim().toLowerCase();
-    const reported = Object.hasOwn(uploadAliases, declared) ? uploadAliases[declared] : declared;
-    if (!type || (reported && reported !== 'application/octet-stream' && type !== reported)) fail(415, 'Μη αποδεκτός τύπος αρχείου.');
+    const { bytes, type } = upload;
     const id = token();
     db.exec('BEGIN IMMEDIATE');
     try {
@@ -489,7 +496,7 @@ function checkCapacity(extra = 0) {
   if (!cloud) return;
   const pages = db.prepare('PRAGMA page_count').get().page_count;
   const pageSize = db.prepare('PRAGMA page_size').get().page_size;
-  if (pages * pageSize + copies.totalBytes() + extra > cloud.maxSize - maxUpload) {
+  if (pages * pageSize + copies.totalBytes() + extra > cloud.maxSize - uploadLimits.other) {
     fail(507, 'Ο διαθέσιμος χώρος του αρχείου δεν επαρκεί.');
   }
 }
@@ -507,13 +514,13 @@ function postPage(res, post, posts) {
   });
 }
 
-async function route(req, res) {
+async function route(req, res, upload) {
   const url = new URL(req.url, origin);
   const path = url.pathname;
   const method = req.method;
   if (!['GET','HEAD','POST'].includes(method)) fail(405, 'Μη αποδεκτή μέθοδος.');
   if (method === 'POST' && req.headers.origin !== origin) fail(403, 'Το αίτημα προέρχεται από διαφορετικό ιστότοπο.');
-  if (path === '/admin' || path.startsWith('/admin/')) return admin(req, res, path, method);
+  if (path === '/admin' || path.startsWith('/admin/')) return admin(req, res, path, method, upload);
   if (path === '/submit') {
     if (method === 'POST') {
       rate(req, 'submission', 8);
@@ -634,20 +641,35 @@ async function route(req, res) {
   fail(404, 'Η σελίδα δεν βρέθηκε.');
 }
 
+let uploading = false;
 async function handle(req, res) {
+  const path = new URL(req.url, origin).pathname;
+  if (req.method !== 'POST' || path !== '/admin/upload') return handleRequest(req, res);
+  if (req.headers.origin !== origin) fail(403, 'Το αίτημα προέρχεται από διαφορετικό ιστότοπο.');
+  if (!session(req)) fail(401, 'Απαιτείται σύνδεση διαχειριστή.');
+  if (uploading) fail(429, 'Γίνεται ήδη μεταφόρτωση. Δοκιμάστε ξανά σε λίγο.');
+  uploading = true;
+  try {
+    // Receive the file before taking the durable-write queue.
+    const upload = await readUpload(req);
+    return await handleRequest(req, res, upload);
+  } finally { uploading = false; }
+}
+
+async function handleRequest(req, res, upload) {
   if (cloudFailed) fail(503, 'Η αποθήκευση ανακτάται. Δοκιμάστε ξανά σε λίγο.');
   if (req.method === 'GET' && req.url === '/healthz') return route(req, res);
   if (!cloud || req.method !== 'POST') {
     if (cloud) await mutation;
     if (cloudFailed) fail(503, 'Η αποθήκευση ανακτάται. Δοκιμάστε ξανά σε λίγο.');
-    return route(req,res);
+    return route(req,res,upload);
   }
   const job = mutation.then(async () => {
     if (cloudFailed) fail(503, 'Η αποθήκευση ανακτάται. Δοκιμάστε ξανά σε λίγο.');
     const pending = {};
     pendingResponses.set(res,pending);
     try {
-      await route(req,res);
+      await route(req,res,upload);
       if (pending.response?.[0] < 400) {
         try { await cloud.persist(db); }
         catch (error) {

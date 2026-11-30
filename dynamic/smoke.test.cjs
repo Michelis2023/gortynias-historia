@@ -151,6 +151,16 @@ test('public archive and end-to-end editorial workflow', { timeout:15000 }, asyn
   const oversized = await fetch(origin + '/admin/upload', { method:'POST',
     headers:{ origin:publicOrigin, cookie, 'Content-Type':'application/pdf' }, body:Buffer.alloc(16 * 1024 * 1024 + 1) });
   assert.equal(oversized.status,413);
+  assert.match(await (await get('/admin/media', true)).text(), /Βίντεο MP4 έως 32 MiB/);
+  const largeMp4 = Buffer.alloc(32 * 1024 * 1024);
+  largeMp4.write('ftyp', 4);
+  const uploadVideo = bytes => fetch(origin + '/admin/upload', { method:'POST',
+    headers:{ origin:publicOrigin, cookie, 'Content-Type':'video/mp4' }, body:bytes });
+  const largeVideo = await uploadVideo(largeMp4);
+  assert.equal(largeVideo.status,201);
+  const largeId = await largeVideo.text();
+  assert.equal((await get('/media/' + largeId)).status,404);
+  assert.equal((await uploadVideo(Buffer.concat([largeMp4, Buffer.from([0])]))).status,413);
   const complete = { ...scheduled, publishAt:'', version:'2', cover:id, coverAlt:'Δοκιμαστική φωτογραφία',
     subtitle:'Δοκιμαστικός υπότιτλος', summary:'Σύντομη περιγραφή δοκιμής',
     youtube:'https://youtu.be/dQw4w9WgXcQ?t=5',
@@ -199,7 +209,7 @@ test('public archive and end-to-end editorial workflow', { timeout:15000 }, asyn
     try {
       assert.equal(db.prepare('PRAGMA integrity_check').get().integrity_check,'ok');
       assert.equal(db.prepare('SELECT COUNT(*) AS total FROM sessions').get().total,0);
-      assert.equal(db.prepare('SELECT COUNT(*) AS total FROM media').get().total,4);
+      assert.equal(db.prepare('SELECT COUNT(*) AS total FROM media').get().total,5);
     } finally { db.close(); }
   } finally { await rm(directory, { recursive:true, force:true }); }
   assert.equal((await post('/admin/restore', { slug:'smoke', version:'1', expected:'3' })).status,303);

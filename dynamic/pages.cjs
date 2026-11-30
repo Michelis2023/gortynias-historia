@@ -231,8 +231,10 @@ function select(label, name, options, value) {
     '<option value="' + key + '"' + (key === value ? ' selected' : '') + '>' + escape(text) + '</option>').join('') + '</select></label>';
 }
 
-function uploadForm(limit, forEditor = false) {
-  return '<form class="form" data-upload data-limit="' + limit + '"><label>Επιλογή αρχείου' +
+function uploadForm(limits, forEditor = false) {
+  const mib = 1024 * 1024;
+  return '<p>Βίντεο MP4 έως ' + limits.video / mib + ' MiB. JPEG, PNG, WebP, MP3, WAV και PDF έως ' + limits.other / mib + ' MiB.</p>' +
+    '<form class="form" data-upload data-limit="' + limits.other + '" data-video-limit="' + limits.video + '"><label>Επιλογή αρχείου' +
     '<input type="file" name="file" required accept=".jpg,.jpeg,.png,.webp,.mp3,.wav,.mp4,.pdf"></label>' +
     '<button>Μεταφόρτωση</button><output aria-live="polite"></output>' +
     (forEditor ? '<div class="toolbar" data-upload-actions hidden>' +
@@ -240,7 +242,7 @@ function uploadForm(limit, forEditor = false) {
       '<button type="button" data-cover>Χρήση ως εξώφυλλο</button></div>' : '') + '</form>';
 }
 
-function edit(post, revisions, draftsOnly = false, uploadLimit = 16 * 1024 * 1024) {
+function edit(post, revisions, draftsOnly, uploadLimits) {
   const slug = post.slug || '';
   return '<div class="wrap page"><p><a href="/admin">Διαχείριση</a></p><h1>' + (slug ? 'Επεξεργασία' : 'Νέα καταχώριση') + '</h1>' +
     '<form method="post" action="/admin/save" class="form editor">' +
@@ -267,8 +269,8 @@ function edit(post, revisions, draftsOnly = false, uploadLimit = 16 * 1024 * 102
       '<form class="inline" method="post" action="/admin/restore"><input type="hidden" name="slug" value="' + slug + '">' +
       '<input type="hidden" name="version" value="' + row.version + '"><input type="hidden" name="expected" value="' + post.version + '">' +
       '<button>Επαναφορά έκδοσης ' + row.version + '</button></form>').join('') + '</section>' : '') +
-    '<section class="editor-upload"><h2>Μεταφόρτωση αρχείου για το άρθρο</h2><p>Έως 16 MiB ανά αρχείο. JPEG, PNG, WebP, MP3, WAV, MP4 ή PDF.</p>' +
-    uploadForm(uploadLimit, true) + '</section>' +
+    '<section class="editor-upload"><h2>Μεταφόρτωση αρχείου για το άρθρο</h2>' +
+    uploadForm(uploadLimits, true) + '</section>' +
     '<p><a href="/admin/media" target="_blank" rel="noopener">Βιβλιοθήκη αρχείων και μεταφόρτωση</a></p></div>';
 }
 

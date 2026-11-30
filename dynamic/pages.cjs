@@ -19,11 +19,19 @@ function link(value = '') {
   return '';
 }
 
-function rich(value = '') {
+function sourceReference(value) {
+  const [url, ...label] = value.split(' | ');
+  return { url: link(url.trim()), label: label.join(' | ').trim() };
+}
+
+function rich(value = '', sources = []) {
   function inline(text) {
     return escape(text)
       .replace(/\*\*([^*\n]+)\*\*/g, '<strong>$1</strong>')
-      .replace(/_([^_\n]+)_/g, '<em>$1</em>');
+      .replace(/_([^_\n]+)_/g, '<em>$1</em>')
+      .replace(/\[([1-9]\d*)\]/g, (marker, number) => sources[Number(number) - 1]?.label
+        ? '<sup><a href="#source-' + number + '" aria-label="Πηγή ' + number + '">' + marker + '</a></sup>'
+        : marker);
   }
   return value.split(/\r?\n\s*\r?\n/).map(block => {
     const lines = block.split(/\r?\n/);
@@ -143,14 +151,14 @@ function home(posts, popular, intro, newsletter) {
 
 function article(post, oldHtml, related, origin, preview = false) {
   const url = encodeURIComponent(origin + '/posts/' + post.slug);
-  const sources = [post.source, ...(post.sources || [])].filter(Boolean);
+  const sources = [post.source, ...(post.sources || [])].filter(Boolean).map(sourceReference);
   return '<article class="wrap reading"><p class="eyebrow"><a href="/section/' + post.category + '">' + escape(sections[post.category]) +
     '</a> · ' + kinds[post.kind] + '</p><h1>' + escape(post.title) + '</h1>' +
     (post.summary ? '<p class="intro">' + escape(post.summary) + '</p>' : '') +
     (preview ? '<p class="note">Ιδιωτική προεπισκόπηση</p>' : '') +
     (post.legacy ? '<p class="note">Μεταφορά από την αρχική έκδοση. Η τεκμηρίωση των επιμέρους ισχυρισμών εκκρεμεί.</p>' : '') +
     (post.cover ? '<img class="cover" src="/media/' + post.cover + '" alt="' + escape(post.coverAlt) + '">' : '') +
-    (oldHtml ? '<div class="legacy">' + oldHtml + '</div>' : '') + rich(post.body) +
+    (oldHtml ? '<div class="legacy">' + oldHtml + '</div>' : '') + rich(post.body, sources) +
     (post.youtube ? '<p><a href="https://www.youtube.com/watch?v=' + post.youtube + '">Προβολή στο YouTube</a></p>' +
       '<details data-youtube="' + post.youtube + '"><summary>Φόρτωση βίντεο από το YouTube</summary></details>' : '') +
     (post.media || []).map(file => {
@@ -161,8 +169,9 @@ function article(post, oldHtml, related, origin, preview = false) {
       if (file.type.startsWith('video/')) return '<figure><video controls playsinline preload="none" src="' + src + '"></video><figcaption>' + label + '</figcaption></figure>';
       return '<p><a href="' + src + '" download>' + label + ' (PDF)</a></p>';
     }).join('') +
-    (sources.length ? '<h2>Πηγές</h2><ul>' + sources.map(source =>
-      '<li><a href="' + escape(link(source)) + '">' + escape(source.startsWith('/') ? 'Αρχική έκδοση του ιστοτόπου' : source) + '</a></li>').join('') + '</ul>' : '') +
+    (sources.length ? '<h2>Πηγές</h2><ol>' + sources.map(({ url, label }, index) =>
+      '<li id="source-' + (index + 1) + '"><a href="' + escape(url) + '">' +
+      escape(label || (url.startsWith('/') ? 'Αρχική έκδοση του ιστοτόπου' : url)) + '</a></li>').join('') + '</ol>' : '') +
     (post.tags?.length ? '<p>' + post.tags.map(tag => '<a class="pill" href="/search?q=' + encodeURIComponent(tag) + '">' + escape(tag) + '</a>').join(' ') + '</p>' : '') +
     (preview ? '' : '<div class="share"><button type="button" data-share>Κοινοποίηση</button><a href="https://www.facebook.com/sharer/sharer.php?u=' + url + '">Facebook</a>' +
       '<a href="fb-messenger://share/?link=' + url + '">Messenger</a><a href="viber://forward?text=' + url + '">Viber</a><a href="https://wa.me/?text=' + url + '">WhatsApp</a></div>') +
@@ -197,7 +206,7 @@ function edit(post, revisions, draftsOnly = false) {
       '<button type="button" data-format="' + key + '">' + text + '</button>').join('') + '</div>' +
     area('Κείμενο', 'body', post.body, 'id="body-editor" rows="18"') +
     (post.legacy ? '<label><input name="legacy" type="checkbox" checked> Εμφάνιση του κειμένου της αρχικής έκδοσης μαζί με το νέο κείμενο</label>' : '') +
-    area('Πηγές (ένας σύνδεσμος ανά γραμμή)', 'sources', (post.sources || []).join('\n')) +
+    area('Πηγές (σύνδεσμος ανά γραμμή, προαιρετικά «σύνδεσμος | συγγραφέας και τίτλος»)', 'sources', (post.sources || []).join('\n')) +
     field('Ετικέτες, χωρισμένες με κόμμα', 'tags', post.tags?.join(', ')) +
     field('Αναγνωριστικό βίντεο YouTube', 'youtube', post.youtube) +
     field('Αναγνωριστικό εικόνας εξωφύλλου', 'cover', post.cover) +
@@ -211,4 +220,4 @@ function edit(post, revisions, draftsOnly = false) {
     '<p><a href="/admin/media" target="_blank" rel="noopener">Βιβλιοθήκη αρχείων και μεταφόρτωση</a></p></div>';
 }
 
-module.exports = { title, subtitle, escape, link, layout, cards, home, article, field, area, edit };
+module.exports = { title, subtitle, escape, link, sourceReference, layout, cards, home, article, field, area, edit };

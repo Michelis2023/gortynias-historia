@@ -143,8 +143,11 @@ function validate(data, old) {
   const coverAlt = str(data, 'coverAlt', 250);
   if (youtube && !/^[\w-]{11}$/.test(youtube)) fail(400, 'Το αναγνωριστικό YouTube πρέπει να έχει 11 χαρακτήρες.');
   if (cover && (!mediaRow(cover)?.type.startsWith('image/') || !coverAlt)) fail(400, 'Επιλέξτε έγκυρη εικόνα εξωφύλλου και συμπληρώστε περιγραφή.');
-  const sources = str(data, 'sources', 8000).split(/\r?\n/).map(value => value.trim()).filter(Boolean).map(p.link);
-  if (sources.includes('')) fail(400, 'Κάποιος σύνδεσμος πηγής δεν είναι έγκυρος.');
+  const sources = str(data, 'sources', 8000).split(/\r?\n/).map(value => value.trim()).filter(Boolean).map(value => {
+    const { url, label } = p.sourceReference(value);
+    if (!url) fail(400, 'Κάποιος σύνδεσμος πηγής δεν είναι έγκυρος.');
+    return label ? url + ' | ' + label : url;
+  });
   const files = str(data, 'media', 12000).split(/\r?\n/).filter(Boolean).map(line => {
     const match = line.trim().match(/^([a-f0-9]{32})\s+(.{1,240})$/);
     const row = match && mediaRow(match[1]);
@@ -608,6 +611,7 @@ async function start() {
   store = openStore(dataFile);
   store.seed();
   store.correctCurrentProfile();
+  store.importResearch();
   db = store.db;
   collaborators = team(db);
   copies = snapshots(db,dataFile);

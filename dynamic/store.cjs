@@ -4,6 +4,7 @@ const { DatabaseSync } = require('node:sqlite');
 const { mkdirSync, readFileSync } = require('node:fs');
 const { dirname, join } = require('node:path');
 const { legacy } = require('./catalog.cjs');
+const research = require('./gortynia-research-2026-11.json');
 
 function openStore(path) {
   if (path !== ':memory:') mkdirSync(dirname(path), { recursive: true });
@@ -87,8 +88,25 @@ function openStore(path) {
     db.prepare('INSERT OR IGNORE INTO settings VALUES(?,?)').run(marker,'1');
   }
 
+  function importResearch() {
+    const marker = 'gortynia-research-2026-11';
+    const hasMarker = db.prepare('SELECT 1 FROM settings WHERE key=?');
+    if (hasMarker.get(marker)) return;
+    transaction(() => {
+      if (hasMarker.get(marker)) return;
+      const insertPost = db.prepare('INSERT INTO posts VALUES(?,?,1) ON CONFLICT(slug) DO NOTHING');
+      const insertRevision = db.prepare('INSERT INTO revisions VALUES(?,1,?)');
+      const publishAt = new Date().toISOString();
+      for (const { slug, ...article } of research) {
+        const data = JSON.stringify({ ...article, status: 'published', publishAt });
+        if (insertPost.run(slug, data).changes) insertRevision.run(slug, data);
+      }
+      db.prepare('INSERT INTO settings VALUES(?,?)').run(marker, '1');
+    });
+  }
+
   return {
-    db, get, save, seed, correctCurrentProfile,
+    db, get, save, seed, correctCurrentProfile, importResearch,
     list: () => db.prepare('SELECT * FROM posts ORDER BY slug').all().map(decode),
     revisions: slug => db.prepare('SELECT version FROM revisions WHERE slug=? ORDER BY version DESC').all(slug),
     revision: (slug, version) => {

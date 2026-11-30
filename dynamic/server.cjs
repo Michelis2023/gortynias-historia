@@ -48,6 +48,12 @@ const legacy = new Map([...original.toString().matchAll(/<section id="([^"]+)"[^
 
 const socialImages = new Map();
 const maxUpload = 16 * 1024 * 1024;
+const uploadAliases = { 'audio/x-wav':'audio/wav', 'audio/vnd.wave':'audio/wav', 'audio/mp3':'audio/mpeg' };
+const legacyTeasers = new Map([...legacy].map(([slug, content]) => {
+  const paragraphs = [...content.matchAll(/<p>([\s\S]*?)<\/p>/g)].map(match =>
+    match[1].replace(/<[^>]+>/g, '').replace(/&nbsp;/g, ' ').replace(/&amp;/g, '&').replace(/\s+/g, ' ').trim());
+  return [slug, excerpt(paragraphs.find(text => text.length >= 100) || '')];
+}));
 const cookie = secure ? '__Host-gortynia' : 'gortynia';
 const token = () => randomBytes(16).toString('hex');
 const hash = value => createHash('sha256').update(value).digest('hex');
@@ -72,7 +78,7 @@ function send(res, status, type, body, extra = {}) {
     'X-Content-Type-Options': 'nosniff',
     'Referrer-Policy': 'strict-origin-when-cross-origin',
     'X-Frame-Options': 'DENY',
-    'Content-Security-Policy': "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' https://upload.wikimedia.org https://thumb.wikimedia.org; frame-src https://www.youtube-nocookie.com https://www.openstreetmap.org; object-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'",
+    'Content-Security-Policy': "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' https://upload.wikimedia.org https://thumb.wikimedia.org https://i.ytimg.com; frame-src https://www.youtube-nocookie.com https://www.openstreetmap.org; object-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'",
     'Cache-Control': 'no-store',
     ...(secure ? { 'Strict-Transport-Security': 'max-age=31536000' } : {}),
     ...extra,
@@ -117,7 +123,7 @@ async function read(req, limit) {
 
 async function fields(req) {
   if (!req.headers['content-type']?.startsWith('application/x-www-form-urlencoded')) fail(415, 'Μη αποδεκτή μορφή φόρμας.');
-  return new URLSearchParams((await read(req, 400000)).toString());
+  return new URLSearchParams((await read(req, 1250000)).toString());
 }
 
 function str(data, key, limit) {
@@ -126,6 +132,31 @@ function str(data, key, limit) {
 
 function mediaRow(id) {
   return db.prepare('SELECT id,type FROM media WHERE id=?').get(id);
+}
+
+function excerpt(value) {
+  return value.length > 240 ? value.slice(0, 239).replace(/\s+\S*$/, '') + '…' : value;
+}
+
+function withTeaser(post) {
+  return {
+    ...post, teaser:post.summary ? '' : legacyTeasers.get(post.legacy) || excerpt((post.body || '').replace(/\[([^\]\n]+)\]\(\S+?\)/g, '$1').replace(/(?:^|\n)(?:## |> |- )|\*\*|_/g, '').replace(/\s+/g, ' ').trim()),
+  };
+}
+
+function youtubeId(value) {
+  const valid = /^[\w-]{11}$/;
+  if (valid.test(value)) return value;
+  try {
+    const url = new URL(value);
+    if (!['http:', 'https:'].includes(url.protocol)) return '';
+    let id;
+    if (['youtu.be','www.youtu.be'].includes(url.hostname)) id = url.pathname.slice(1);
+    if (['youtube.com','www.youtube.com','m.youtube.com','www.youtube-nocookie.com'].includes(url.hostname)) {
+      id = url.pathname === '/watch' ? url.searchParams.get('v') : url.pathname.match(/^\/(?:shorts|live|embed)\/([\w-]+)\/?$/)?.[1];
+    }
+    return valid.test(id || '') ? id : '';
+  } catch { return ''; }
 }
 
 function validate(data, old) {
@@ -138,10 +169,11 @@ function validate(data, old) {
   const hasZone = /^\d{4}-\d\d-\d\dT\d\d:\d\d(?::\d\d(?:\.\d{1,3})?)?(?:Z|[+-]\d\d:\d\d)$/.test(date);
   if (!title || !/^[a-z0-9-]{1,80}$/.test(slug) || !Object.hasOwn(sections, category) || !Object.hasOwn(kinds, kind) ||
       !['draft', 'published'].includes(status) || (date && (!hasZone || !Number.isFinite(Date.parse(date))))) fail(400, 'Ελέγξτε τον τίτλο, το αναγνωριστικό, την ενότητα και την ημερομηνία.');
-  const youtube = str(data, 'youtube', 150);
+  const youtubeInput = str(data, 'youtube', 500);
+  const youtube = youtubeId(youtubeInput);
   const cover = str(data, 'cover', 40);
   const coverAlt = str(data, 'coverAlt', 250);
-  if (youtube && !/^[\w-]{11}$/.test(youtube)) fail(400, 'Το αναγνωριστικό YouTube πρέπει να έχει 11 χαρακτήρες.');
+  if (youtubeInput && !youtube) fail(400, 'Εισαγάγετε σύνδεσμο βίντεο YouTube ή κωδικό 11 χαρακτήρων.');
   if (cover && (!mediaRow(cover)?.type.startsWith('image/') || !coverAlt)) fail(400, 'Επιλέξτε έγκυρη εικόνα εξωφύλλου και συμπληρώστε περιγραφή.');
   const sources = str(data, 'sources', 8000).split(/\r?\n/).map(value => value.trim()).filter(Boolean).map(value => {
     const { url, label } = p.sourceReference(value);
@@ -156,7 +188,7 @@ function validate(data, old) {
   });
   return {
     slug, title, category, kind, status, publishAt: date ? new Date(date).toISOString() : new Date().toISOString(),
-    summary: str(data, 'summary', 320), body: str(data, 'body', 90000), sources,
+    subtitle: str(data, 'subtitle', 180), summary: str(data, 'summary', 320), body: str(data, 'body', 90000), sources,
     tags: [...new Set(str(data, 'tags', 1000).split(',').map(value => value.trim()).filter(Boolean))].slice(0, 24),
     youtube, cover, coverAlt, media: files, legacy: data.has('legacy') ? old?.legacy : undefined, source: old?.source, imported: old?.imported,
   };
@@ -170,9 +202,10 @@ function find(posts, query) {
   const words = normalize(query).split(/\s+/).filter(Boolean);
   if (!words.length) return [];
   return posts.map(post => {
-    const title = normalize([post.title, sections[post.category], ...(post.tags || [])].join(' '));
+    const title = normalize([post.title, post.subtitle, sections[post.category], ...(post.tags || [])].join(' '));
     const text = normalize([post.summary, post.body, (legacy.get(post.legacy) || '').replace(/<[^>]+>/g, ' ')].join(' '));
-    const score = words.reduce((sum, word) => sum + (title.includes(word) ? 4 : text.includes(word) ? 1 : -100), 0);
+    const score = words.every(word => title.includes(word) || text.includes(word))
+      ? words.reduce((sum, word) => sum + (title.includes(word) ? 4 : 1), 0) : 0;
     return { post, score };
   }).filter(row => row.score > 0).sort((a,b) => b.score - a.score).map(row => row.post);
 }
@@ -252,7 +285,7 @@ async function admin(req, res, path, method) {
     const roleOptions = '<label>Δικαιώματα<select name="role"><option value="editor">Συντάκτης προσχεδίων</option><option value="publisher">Συνδιαχειριστής δημοσιεύσεων</option></select></label>';
     return html(res, '<div class="wrap page"><h1>Συνεργάτες</h1><p><a href="/admin">Επιστροφή στη διαχείριση</a></p>' +
       '<p>Ο συντάκτης ετοιμάζει προσχέδια. Ο συνδιαχειριστής μπορεί επίσης να δημοσιεύει και να προγραμματίζει άρθρα.</p>' +
-      form('/admin/team/invite', p.field('Όνομα χρήστη, με λατινικούς χαρακτήρες', 'username', '', 'text', 'required pattern="[a-zA-Z0-9-]{3,32}"') +
+      form('/admin/team/invite', p.field('Όνομα χρήστη, με λατινικούς χαρακτήρες', 'username', '', 'text', 'required pattern="[a-zA-Z0-9\\-]{3,32}"') +
         roleOptions, 'Δημιουργία πρόσκλησης') + '<h2>Λογαριασμοί</h2>' +
       collaborators.list().map(member => {
         const hidden = '<input type="hidden" name="username" value="' + p.escape(member.username) + '">';
@@ -281,7 +314,7 @@ async function admin(req, res, path, method) {
       '</ul><h2>Αρχική σελίδα</h2>' + form('/admin/settings', p.area('Εισαγωγή', 'intro', setting('intro'), 'maxlength="1200"') + p.field('Σύνδεσμος εγγραφής στο δελτίο', 'newsletter', setting('newsletter'), 'url'), 'Αποθήκευση αρχικής') +
       '<h2>Κατηγορίες</h2><details><summary>Προσθήκη ή μετονομασία κατηγορίας</summary>' +
       '<ul>' + Object.entries(sections).map(([key,label]) => '<li>' + p.escape(label) + ' · <code>' + key + '</code></li>').join('') + '</ul>' +
-      form('/admin/category', p.field('Αναγνωριστικό κατηγορίας', 'key', '', 'text', 'required pattern="[a-z0-9-]{1,40}"') +
+      form('/admin/category', p.field('Αναγνωριστικό κατηγορίας', 'key', '', 'text', 'required pattern="[a-z0-9\\-]{1,40}"') +
         p.field('Όνομα κατηγορίας', 'label', '', 'text', 'required maxlength="100"'), 'Αποθήκευση κατηγορίας') + '</details>' +
       '<h2>Προβολές τελευταίων 30 ημερών</h2>' + (rankings.length ? '<ul>' + rankings.map(row =>
         '<li>' + p.escape(store.get(row.slug)?.title) + ' · ' + row.total + '</li>').join('') + '</ul>' : '<p>Δεν έχουν καταγραφεί προβολές.</p>') +
@@ -298,7 +331,7 @@ async function admin(req, res, path, method) {
     const post = slug ? store.get(slug) : { category, kind: category === 'memories' ? 'testimony' : category === 'literature' ? 'literature' : 'research', status:'draft' };
     if (!post) fail(404, 'Η καταχώριση δεν βρέθηκε.');
     if (draftsOnly && post.status !== 'draft') fail(403, 'Ο συντάκτης επεξεργάζεται μόνο προσχέδια.');
-    return html(res, p.edit(post, slug && !draftsOnly ? store.revisions(slug) : [], draftsOnly), meta);
+    return html(res, p.edit(post, slug && !draftsOnly ? store.revisions(slug) : [], draftsOnly, maxUpload), meta);
   }
   if (copies && path === '/admin/snapshots' && method === 'GET') {
     return html(res, '<div class="wrap page"><h1>Αποθηκευμένα αντίγραφα</h1><p>Έως τρία αντίγραφα στον μόνιμο τόμο.</p>' +
@@ -321,16 +354,26 @@ async function admin(req, res, path, method) {
   if (path === '/admin/media' && method === 'GET') {
     const files = db.prepare('SELECT id,type,length(data) AS size FROM media ORDER BY rowid DESC').all();
     return html(res, '<div class="wrap page"><h1>Βιβλιοθήκη αρχείων</h1><p>Έως 16 MiB ανά αρχείο. JPEG, PNG, WebP, MP3, WAV, MP4 ή PDF.</p>' +
-      '<form class="form" data-upload><label>Αρχείο<input type="file" name="file" required></label><button>Μεταφόρτωση</button><output aria-live="polite"></output></form><ul>' +
-      files.map(file => '<li><code>' + file.id + '</code> · ' + file.type + ' · ' + Math.ceil(file.size / 1024) + ' KiB</li>').join('') + '</ul></div>', meta);
+      p.uploadForm(maxUpload) + '<ul>' +
+      files.map(file => '<li><a href="/media/' + file.id + '"><code>' + file.id + '</code></a> · ' + file.type + ' · ' + Math.ceil(file.size / 1024) + ' KiB</li>').join('') + '</ul></div>', meta);
   }
   if (path === '/admin/upload' && method === 'POST') {
     const bytes = await read(req, maxUpload);
     const type = identify(bytes);
-    if (!type || type !== req.headers['content-type']) fail(415, 'Μη αποδεκτός τύπος αρχείου.');
+    const declared = (req.headers['content-type'] || '').split(';')[0].trim().toLowerCase();
+    const reported = Object.hasOwn(uploadAliases, declared) ? uploadAliases[declared] : declared;
+    if (!type || (reported && reported !== 'application/octet-stream' && type !== reported)) fail(415, 'Μη αποδεκτός τύπος αρχείου.');
     const id = token();
-    db.prepare('INSERT INTO media VALUES(?,?,?)').run(id, type, bytes);
-    return send(res, 201, 'text/plain', id);
+    db.exec('BEGIN IMMEDIATE');
+    try {
+      db.prepare('INSERT INTO media VALUES(?,?,?)').run(id, type, bytes);
+      checkCapacity();
+      db.exec('COMMIT');
+    } catch (error) {
+      db.exec('ROLLBACK');
+      throw error;
+    }
+    return send(res, 201, 'text/plain', id, { 'X-Media-Type':type });
   }
   if (path === '/admin/backup' && method === 'GET') {
     const directory = await mkdtemp(join(tmpdir(), 'gortynia-'));
@@ -374,7 +417,7 @@ async function admin(req, res, path, method) {
     return redirect(res, '/admin', { 'Set-Cookie': cookieValue('', 0) });
   }
   if (copies && path === '/admin/snapshot-create') {
-    await copies.create();
+    await copies.create(checkCapacity);
     return redirect(res, '/admin/snapshots');
   }
   if (copies && ['/admin/snapshot-restore','/admin/snapshot-delete'].includes(path)) {
@@ -425,7 +468,9 @@ async function admin(req, res, path, method) {
     const previous = store.get(slug);
     const post = validate(data, previous);
     if (draftsOnly && ((previous && previous.status !== 'draft') || post.status !== 'draft')) fail(403, 'Ο συντάκτης επεξεργάζεται μόνο προσχέδια.');
-    if (path === '/admin/preview') return html(res, p.article(post, legacy.get(post.legacy), [], origin, true), meta);
+    if (path === '/admin/preview') {
+      return html(res, p.article(post, legacy.get(post.legacy), [], origin, true) + p.previewCard(withTeaser(post)), meta);
+    }
     store.save(slug, post, Number(data.get('version')));
     return redirect(res, '/admin/edit?slug=' + slug);
   }
@@ -440,14 +485,24 @@ const assets = {
   '/offline.html': ['offline.html', 'text/html; charset=utf-8'],
 };
 
+function checkCapacity(extra = 0) {
+  if (!cloud) return;
+  const pages = db.prepare('PRAGMA page_count').get().page_count;
+  const pageSize = db.prepare('PRAGMA page_size').get().page_size;
+  if (pages * pageSize + copies.totalBytes() + extra > cloud.maxSize - maxUpload) {
+    fail(507, 'Ο διαθέσιμος χώρος του αρχείου δεν επαρκεί.');
+  }
+}
+
 function postPage(res, post, posts) {
   const related = posts.filter(candidate => candidate.slug !== post.slug && candidate.category === post.category).slice(0,3);
   const canonical = '/posts/' + post.slug;
-  const image = post.cover ? '/media/' + post.cover : '/social/' + post.slug + '.png';
+  const image = p.previewImage(post)?.src || '/social/' + post.slug + '.png';
+  const description = post.summary || post.teaser || post.subtitle || p.subtitle;
   return html(res, p.article(post, legacy.get(post.legacy), related, origin), {
-    heading: post.title, description: post.summary || p.subtitle, path: canonical, image,
-    schema: { '@context':'https://schema.org', '@type':'Article', headline:post.title, description:post.summary || p.subtitle,
-      mainEntityOfPage:origin + canonical, image:origin + image, inLanguage:'el', ...((post.legacy || post.imported) ? {} : { datePublished:post.publishAt }) },
+    heading: post.title, description, path: canonical, image,
+    schema: { '@context':'https://schema.org', '@type':'Article', headline:post.title, description, ...(post.subtitle ? { alternativeHeadline:post.subtitle } : {}),
+      mainEntityOfPage:origin + canonical, image:new URL(image, origin).href, inLanguage:'el', ...((post.legacy || post.imported) ? {} : { datePublished:post.publishAt }) },
   });
 }
 
@@ -455,7 +510,7 @@ async function route(req, res) {
   const url = new URL(req.url, origin);
   const path = url.pathname;
   const method = req.method;
-  if (!['GET','POST'].includes(method)) fail(405, 'Μη αποδεκτή μέθοδος.');
+  if (!['GET','HEAD','POST'].includes(method)) fail(405, 'Μη αποδεκτή μέθοδος.');
   if (method === 'POST' && req.headers.origin !== origin) fail(403, 'Το αίτημα προέρχεται από διαφορετικό ιστότοπο.');
   if (path === '/admin' || path.startsWith('/admin/')) return admin(req, res, path, method);
   if (path === '/submit') {
@@ -474,7 +529,7 @@ async function route(req, res) {
       form('/submit', p.field('Τίτλος','title','','text','required maxlength="160"') + p.area('Κείμενο','body','','required maxlength="12000"') +
         '<label><input type="checkbox" name="permission" value="yes" required> Έχω δικαίωμα να υποβάλω το κείμενο για ενδεχόμενη δημοσίευση.</label>', 'Υποβολή') + '</div>', { path, heading:'Στείλτε υλικό' });
   }
-  if (method !== 'GET') fail(405, 'Μη αποδεκτή μέθοδος.');
+  if (!['GET','HEAD'].includes(method)) fail(405, 'Μη αποδεκτή μέθοδος.');
   if (path === '/healthz') {
     db.prepare('SELECT 1').get();
     return send(res, 200, 'text/plain', 'ok');
@@ -494,7 +549,7 @@ async function route(req, res) {
     id:'/', name:p.title, short_name:'Γορτυνία', lang:'el', start_url:'/', scope:'/', display:'standalone',
     description:p.subtitle, background_color:'#f5f1e7', theme_color:'#17372d', icons:[192,512].map(size => ({ src:'/icons/' + size + '.png', sizes:size + 'x' + size, type:'image/png', purpose:'any' })),
   }));
-  const posts = store.list().filter(visible).sort((a,b) => b.publishAt.localeCompare(a.publishAt));
+  const posts = store.list().filter(visible).sort((a,b) => b.publishAt.localeCompare(a.publishAt)).map(withTeaser);
   if (path === '/icons/192.png' || path === '/icons/512.png') return send(res, 200, 'image/png', path.includes('192') ? icon192 : icon512, { 'Cache-Control':'public, max-age=86400' });
   const social = path.match(/^\/social\/([a-z0-9-]{1,80})\.png$/)?.[1];
   if (social) {
@@ -514,12 +569,13 @@ async function route(req, res) {
     if (!row) fail(404, 'Το αρχείο δεν βρέθηκε.');
     const headers = row.type === 'application/pdf' ? { 'Content-Disposition':'attachment; filename="document.pdf"' } : {};
     const bytes = Buffer.from(row.data);
-    const range = req.headers.range?.match(/^bytes=(\d+)-(\d*)$/);
-    if (range && /^(audio|video)\//.test(row.type)) {
-      const start = Number(range[1]);
-      const end = Math.min(range[2] ? Number(range[2]) : bytes.length - 1, bytes.length - 1);
-      if (start > end) return send(res, 416, 'text/plain', '', { 'Content-Range':'bytes */' + bytes.length });
-      return send(res, 206, row.type, bytes.subarray(start, end + 1), { 'Content-Range':'bytes ' + start + '-' + end + '/' + bytes.length, 'Accept-Ranges':'bytes' });
+    headers['Accept-Ranges'] = 'bytes';
+    const range = req.headers.range?.match(/^bytes=(\d*)-(\d*)$/);
+    if (method === 'GET' && range && (range[1] || range[2])) {
+      const start = range[1] ? Number(range[1]) : Math.max(0, bytes.length - Number(range[2]));
+      const end = Math.min(range[1] && range[2] ? Number(range[2]) : bytes.length - 1, bytes.length - 1);
+      if (start > end) return send(res, 416, 'text/plain', '', { ...headers, 'Content-Range':'bytes */' + bytes.length });
+      return send(res, 206, row.type, bytes.subarray(start, end + 1), { ...headers, 'Content-Range':'bytes ' + start + '-' + end + '/' + bytes.length });
     }
     return send(res, 200, row.type, bytes, headers);
   }
@@ -539,7 +595,7 @@ async function route(req, res) {
   if (slug) {
     const post = posts.find(item => item.slug === slug);
     if (!post) fail(404, 'Η καταχώριση δεν βρέθηκε.');
-    if (req.headers['sec-gpc'] !== '1' && req.headers.dnt !== '1' && !session(req)) {
+    if (method === 'GET' && req.headers['sec-gpc'] !== '1' && req.headers.dnt !== '1' && !session(req)) {
       db.prepare("INSERT INTO views VALUES(?,date('now'),1) ON CONFLICT(slug,day) DO UPDATE SET total=total+1").run(slug);
       db.prepare("DELETE FROM views WHERE day < date('now','-90 days')").run();
     }
@@ -550,7 +606,7 @@ async function route(req, res) {
       '<p>Η ιστοσελίδα διατηρεί τοπικά την επιλογή φωτεινής ή σκοτεινής εμφάνισης. Η διαχείριση χρησιμοποιεί cookie σύνδεσης.</p>' +
       '<p>Οι προβολές άρθρων αθροίζονται ανά ημέρα χωρίς προφίλ αναγνώστη. Η καταμέτρηση παραλείπεται όταν ο φυλλομετρητής στέλνει σήμα Global Privacy Control ή Do Not Track.</p>' +
       '<p>Το κείμενο που στέλνετε μέσω της φόρμας παραμένει στη βάση μέχρι να εξεταστεί. Μην συμπεριλαμβάνετε στοιχεία επικοινωνίας ή ευαίσθητα δεδομένα.</p>' +
-      '<p>Η φωτογραφία της αρχικής φορτώνεται από το Wikimedia Commons. Το YouTube και το OpenStreetMap φορτώνονται αν ανοίξετε την αντίστοιχη προβολή. Οι σύνδεσμοι κοινοποίησης και εγγραφής στο δελτίο οδηγούν σε εξωτερικές υπηρεσίες.</p></div>', { path, heading:'Ιδιωτικότητα' });
+      '<p>Η φωτογραφία της αρχικής φορτώνεται από το Wikimedia Commons. Οι μικρογραφίες βίντεο μπορεί να φορτώνονται από το YouTube. Η αναπαραγωγή και ο χάρτης OpenStreetMap ενεργοποιούνται όταν ανοίξετε την αντίστοιχη προβολή. Οι σύνδεσμοι κοινοποίησης και εγγραφής στο δελτίο οδηγούν σε εξωτερικές υπηρεσίες.</p></div>', { path, heading:'Ιδιωτικότητα' });
   }
   if (path === '/search') {
     const query = (url.searchParams.get('q') || '').trim().slice(0,150);
@@ -562,7 +618,7 @@ async function route(req, res) {
     const entries = posts.slice(0,50).map(post => {
       const address = p.escape(origin + '/posts/' + post.slug);
       return '<item><title>' + p.escape(post.title) + '</title><link>' + address + '</link><guid>' + address + '</guid>' +
-        '<description>' + p.escape(post.summary || sections[post.category]) + '</description>' +
+        '<description>' + p.escape(post.summary || post.teaser || post.subtitle || sections[post.category]) + '</description>' +
         ((post.legacy || post.imported) ? '' : '<pubDate>' + new Date(post.publishAt).toUTCString() + '</pubDate>') + '</item>';
     }).join('');
     return send(res, 200, 'application/rss+xml; charset=utf-8', '<?xml version="1.0" encoding="utf-8"?><rss version="2.0"><channel><title>' +
@@ -579,6 +635,7 @@ async function route(req, res) {
 
 async function handle(req, res) {
   if (cloudFailed) fail(503, 'Η αποθήκευση ανακτάται. Δοκιμάστε ξανά σε λίγο.');
+  if (req.method === 'GET' && req.url === '/healthz') return route(req, res);
   if (!cloud || req.method !== 'POST') {
     if (cloud) await mutation;
     if (cloudFailed) fail(503, 'Η αποθήκευση ανακτάται. Δοκιμάστε ξανά σε λίγο.');
@@ -631,3 +688,4 @@ start().catch(error => {
   console.error('Archive startup failed:',error.message);
   process.exitCode = 1;
 });
+

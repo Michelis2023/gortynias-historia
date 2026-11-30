@@ -4,7 +4,10 @@ const { DatabaseSync } = require('node:sqlite');
 const { mkdirSync, readFileSync } = require('node:fs');
 const { dirname, join } = require('node:path');
 const { legacy } = require('./catalog.cjs');
-const research = require('./gortynia-research-2026-11.json');
+const researchSeries = [
+  ['gortynia-research-2026-11', require('./gortynia-research-2026-11.json')],
+  ['gortynia-research-second-series', require('./gortynia-research-second-series.json')],
+];
 
 function openStore(path) {
   if (path !== ':memory:') mkdirSync(dirname(path), { recursive: true });
@@ -88,8 +91,7 @@ function openStore(path) {
     db.prepare('INSERT OR IGNORE INTO settings VALUES(?,?)').run(marker,'1');
   }
 
-  function importResearch() {
-    const marker = 'gortynia-research-2026-11';
+  function importResearchSeries([marker, research]) {
     const hasMarker = db.prepare('SELECT 1 FROM settings WHERE key=?');
     if (hasMarker.get(marker)) return;
     transaction(() => {
@@ -106,7 +108,8 @@ function openStore(path) {
   }
 
   return {
-    db, get, save, seed, correctCurrentProfile, importResearch,
+    db, get, save, seed, correctCurrentProfile,
+    importResearch: () => researchSeries.forEach(importResearchSeries),
     list: () => db.prepare('SELECT * FROM posts ORDER BY slug').all().map(decode),
     revisions: slug => db.prepare('SELECT version FROM revisions WHERE slug=? ORDER BY version DESC').all(slug),
     revision: (slug, version) => {
@@ -117,3 +120,4 @@ function openStore(path) {
 }
 
 module.exports = { openStore };
+

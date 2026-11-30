@@ -25,13 +25,24 @@ function sourceReference(value) {
 }
 
 function rich(value = '', sources = []) {
-  function inline(text) {
+  function format(text) {
     return escape(text)
       .replace(/\*\*([^*\n]+)\*\*/g, '<strong>$1</strong>')
       .replace(/_([^_\n]+)_/g, '<em>$1</em>')
       .replace(/\[([1-9]\d*)\]/g, (marker, number) => sources[Number(number) - 1]?.label
         ? '<sup><a href="#source-' + number + '" aria-label="Πηγή ' + number + '">' + marker + '</a></sup>'
         : marker);
+  }
+  function inline(text) {
+    let html = '';
+    let offset = 0;
+    for (const match of text.matchAll(/\[([^\]\n]+)\]\((\S+?)\)/g)) {
+      html += format(text.slice(offset, match.index));
+      const url = link(match[2]);
+      html += url ? '<a href="' + escape(url) + '">' + escape(match[1]) + '</a>' : escape(match[0]);
+      offset = match.index + match[0].length;
+    }
+    return html + format(text.slice(offset));
   }
   return value.split(/\r?\n\s*\r?\n/).map(block => {
     const lines = block.split(/\r?\n/);
@@ -52,7 +63,8 @@ function layout(content, { origin, path = '/', heading = '', description = subti
     '<link rel="canonical" href="' + escape(canonical) + '"><meta name="description" content="' + escape(description) + '">' +
     [['og:title',pageTitle],['og:description',description],['og:url',canonical],['og:image',imageUrl],['og:image:alt',pageTitle],['og:locale','el_GR'],['og:type',schema?.['@type'] === 'Article' ? 'article' : 'website']]
       .map(([name,value]) => '<meta property="' + name + '" content="' + escape(value) + '">').join('') +
-    '<meta name="twitter:card" content="summary_large_image"><meta name="twitter:image" content="' + escape(imageUrl) + '">';
+    '<meta name="twitter:card" content="summary_large_image"><meta name="twitter:title" content="' + escape(pageTitle) +
+    '"><meta name="twitter:description" content="' + escape(description) + '"><meta name="twitter:image" content="' + escape(imageUrl) + '">';
   const structured = schema ? '<script type="application/ld+json">' + JSON.stringify(schema).replace(/</g, '\\u003c') + '</script>' : '';
   return '<!doctype html><html lang="el"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">' +
     '<title>' + escape(pageTitle) + '</title>' + tags + structured +
@@ -64,12 +76,40 @@ function layout(content, { origin, path = '/', heading = '', description = subti
     '<main id="main">' + content + '</main><footer><div class="wrap bar"><span>Gortynias Historia</span><a href="/original">Αρχική έκδοση</a><a href="/rss.xml">RSS</a><a href="/privacy">Ιδιωτικότητα</a><a href="/submit">Στείλτε υλικό</a><a href="/admin">Διαχείριση</a></div></footer></body></html>';
 }
 
+function previewImage(post) {
+  if (post.cover) return { src:'/media/' + post.cover, alt:post.coverAlt };
+  const photo = post.media?.find(file => file.type.startsWith('image/'));
+  if (photo) return { src:'/media/' + photo.id, alt:photo.label };
+  if (post.youtube) return { src:'https://i.ytimg.com/vi/' + post.youtube + '/hqdefault.jpg', alt:'' };
+  return null;
+}
+
+function cardContent(post, preview = false) {
+  const video = post.media?.find(file => file.type.startsWith('video/'));
+  const image = previewImage(post);
+  const thumbnail = image
+    ? '<img loading="lazy" decoding="async" referrerpolicy="no-referrer" src="' + escape(image.src) + '" alt="' + escape(image.alt) + '">'
+    : video ? '<video muted playsinline preload="metadata" aria-hidden="true" src="/media/' + video.id + '#t=0.1"></video>' : '';
+  const href = '/posts/' + post.slug;
+  const overlay = video || post.youtube ? '<span aria-hidden="true">▶ Βίντεο</span>' : '';
+  const media = !thumbnail ? '' : preview ? '<div class="post-preview">' + thumbnail + overlay + '</div>' :
+    '<a class="post-preview" href="' + href + '" aria-label="' + escape(post.title) + '">' + thumbnail + overlay + '</a>';
+  const heading = escape(post.title);
+  return media + '<span class="eyebrow">' + escape(sections[post.category]) + '</span><h3>' +
+    (preview ? heading : '<a href="' + href + '">' + heading + '</a>') + '</h3>' +
+    (post.subtitle ? '<p class="post-subtitle">' + escape(post.subtitle) + '</p>' : '') +
+    (post.summary || post.teaser ? '<p>' + escape(post.summary || post.teaser) + '</p>' : '');
+}
+
+function previewCard(post) {
+  return '<section class="wrap page"><h2>Κάρτα δημοσιεύματος</h2><div class="grid"><article class="card">' +
+    cardContent(post, true) + '</article></div></section>';
+}
+
 function cards(posts) {
   if (!posts.length) return '<p>Δεν υπάρχουν ακόμη δημοσιευμένες καταχωρίσεις.</p>';
   return '<div class="grid">' + posts.map(post =>
-    '<article class="card"><span class="eyebrow">' + escape(sections[post.category]) + '</span><h3><a href="/posts/' + post.slug + '">' +
-    escape(post.title) + '</a></h3>' + (post.summary ? '<p>' + escape(post.summary) + '</p>' : '') + '</article>'
-  ).join('') + '</div>';
+    '<article class="card">' + cardContent(post) + '</article>').join('') + '</div>';
 }
 
 const featuredSections = [
@@ -129,10 +169,8 @@ function sectionHighlights() {
 
 function latestPosts(posts) {
   if (!posts.length) return cards(posts);
-  return '<div class="editorial-posts">' + posts.map(post => '<article class="editorial-post">' +
-    (post.cover ? '<img loading="lazy" decoding="async" src="/media/' + post.cover + '" alt="' + escape(post.coverAlt) + '">' : '') +
-    '<span class="eyebrow">' + escape(sections[post.category]) + '</span><h3><a href="/posts/' + post.slug + '">' +
-    escape(post.title) + '</a></h3>' + (post.summary ? '<p>' + escape(post.summary) + '</p>' : '') + '</article>').join('') + '</div>';
+  return '<div class="editorial-posts">' + posts.map(post =>
+    '<article class="editorial-post">' + cardContent(post) + '</article>').join('') + '</div>';
 }
 
 function home(posts, popular, intro, newsletter) {
@@ -154,19 +192,21 @@ function article(post, oldHtml, related, origin, preview = false) {
   const sources = [post.source, ...(post.sources || [])].filter(Boolean).map(sourceReference);
   return '<article class="wrap reading"><p class="eyebrow"><a href="/section/' + post.category + '">' + escape(sections[post.category]) +
     '</a> · ' + kinds[post.kind] + '</p><h1>' + escape(post.title) + '</h1>' +
-    (post.summary ? '<p class="intro">' + escape(post.summary) + '</p>' : '') +
+    (post.subtitle ? '<p class="article-subtitle">' + escape(post.subtitle) + '</p>' : '') +
+    (post.summary ? '<p class="intro">'  + escape(post.summary) + '</p>' : '') +
     (preview ? '<p class="note">Ιδιωτική προεπισκόπηση</p>' : '') +
     (post.legacy ? '<p class="note">Μεταφορά από την αρχική έκδοση. Η τεκμηρίωση των επιμέρους ισχυρισμών εκκρεμεί.</p>' : '') +
     (post.cover ? '<img class="cover" src="/media/' + post.cover + '" alt="' + escape(post.coverAlt) + '">' : '') +
     (oldHtml ? '<div class="legacy">' + oldHtml + '</div>' : '') + rich(post.body, sources) +
     (post.youtube ? '<p><a href="https://www.youtube.com/watch?v=' + post.youtube + '">Προβολή στο YouTube</a></p>' +
-      '<details data-youtube="' + post.youtube + '"><summary>Φόρτωση βίντεο από το YouTube</summary></details>' : '') +
+      '<details data-youtube="' + post.youtube + '"><summary>Φόρτωση βίντεο από το YouTube' +
+      '<img class="youtube-preview" src="https://i.ytimg.com/vi/' + post.youtube + '/hqdefault.jpg" alt="" loading="lazy" referrerpolicy="no-referrer"></summary></details>' : '') +
     (post.media || []).map(file => {
       const src = '/media/' + file.id;
       const label = escape(file.label);
       if (file.type.startsWith('image/')) return '<figure><img loading="lazy" src="' + src + '" alt="' + label + '"><figcaption>' + label + '</figcaption></figure>';
       if (file.type.startsWith('audio/')) return '<figure><figcaption>' + label + '</figcaption><audio controls preload="none" src="' + src + '"></audio></figure>';
-      if (file.type.startsWith('video/')) return '<figure><video controls playsinline preload="none" src="' + src + '"></video><figcaption>' + label + '</figcaption></figure>';
+      if (file.type.startsWith('video/')) return '<figure><video controls playsinline preload="metadata" src="' + src + '"></video><figcaption>' + label + '</figcaption></figure>';
       return '<p><a href="' + src + '" download>' + label + ' (PDF)</a></p>';
     }).join('') +
     (sources.length ? '<h2>Πηγές</h2><ol>' + sources.map(({ url, label }, index) =>
@@ -191,24 +231,34 @@ function select(label, name, options, value) {
     '<option value="' + key + '"' + (key === value ? ' selected' : '') + '>' + escape(text) + '</option>').join('') + '</select></label>';
 }
 
-function edit(post, revisions, draftsOnly = false) {
+function uploadForm(limit, forEditor = false) {
+  return '<form class="form" data-upload data-limit="' + limit + '"><label>Επιλογή αρχείου' +
+    '<input type="file" name="file" required accept=".jpg,.jpeg,.png,.webp,.mp3,.wav,.mp4,.pdf"></label>' +
+    '<button>Μεταφόρτωση</button><output aria-live="polite"></output>' +
+    (forEditor ? '<div class="toolbar" data-upload-actions hidden>' +
+      '<button type="button" data-attach>Προσθήκη στα συνημμένα</button>' +
+      '<button type="button" data-cover>Χρήση ως εξώφυλλο</button></div>' : '') + '</form>';
+}
+
+function edit(post, revisions, draftsOnly = false, uploadLimit = 16 * 1024 * 1024) {
   const slug = post.slug || '';
   return '<div class="wrap page"><p><a href="/admin">Διαχείριση</a></p><h1>' + (slug ? 'Επεξεργασία' : 'Νέα καταχώριση') + '</h1>' +
     '<form method="post" action="/admin/save" class="form editor">' +
     '<input type="hidden" name="version" value="' + (post.version || 0) + '">' +
-    field('Αναγνωριστικό URL', 'slug', slug, 'text', 'required pattern="[a-z0-9-]{1,80}"' + (slug ? ' readonly' : '')) +
+    field('Αναγνωριστικό URL', 'slug', slug, 'text', 'required pattern="[a-z0-9\\-]{1,80}"' + (slug ? ' readonly' : '')) +
     field('Τίτλος', 'title', post.title, 'text', 'required maxlength="160"') + select('Ενότητα','category',sections,post.category) +
+    field('Υπότιτλος (προαιρετικός)', 'subtitle', post.subtitle, 'text', 'maxlength="180"') +
     select('Είδος τεκμηρίωσης','kind',kinds,post.kind) +
     select('Κατάσταση','status',(draftsOnly ? { draft:'Προσχέδιο' } : { draft:'Προσχέδιο', published:'Δημοσιευμένο / προγραμματισμένο' }),post.status) +
     field('Δημοσίευση (ημερομηνία και ώρα με ζώνη ISO 8601, π.χ. 2027-01-10T09:00:00+02:00)', 'publishAt', post.publishAt) +
     area('Περίληψη και περιγραφή SEO', 'summary', post.summary, 'maxlength="320"') +
-    '<div class="toolbar" aria-label="Μορφοποίηση">' + Object.entries({ bold:'Έντονα', italic:'Πλάγια', heading:'Επικεφαλίδα', list:'Λίστα', quote:'Παράθεμα' }).map(([key,text]) =>
+    '<div class="toolbar" aria-label="Μορφοποίηση">' + Object.entries({ bold:'Έντονα', italic:'Πλάγια', heading:'Επικεφαλίδα', list:'Λίστα', quote:'Παράθεμα', link:'Σύνδεσμος' }).map(([key,text]) =>
       '<button type="button" data-format="' + key + '">' + text + '</button>').join('') + '</div>' +
     area('Κείμενο', 'body', post.body, 'id="body-editor" rows="18"') +
     (post.legacy ? '<label><input name="legacy" type="checkbox" checked> Εμφάνιση του κειμένου της αρχικής έκδοσης μαζί με το νέο κείμενο</label>' : '') +
     area('Πηγές (σύνδεσμος ανά γραμμή, προαιρετικά «σύνδεσμος | συγγραφέας και τίτλος»)', 'sources', (post.sources || []).join('\n')) +
     field('Ετικέτες, χωρισμένες με κόμμα', 'tags', post.tags?.join(', ')) +
-    field('Αναγνωριστικό βίντεο YouTube', 'youtube', post.youtube) +
+    field('Σύνδεσμος ή κωδικός βίντεο YouTube', 'youtube', post.youtube) +
     field('Αναγνωριστικό εικόνας εξωφύλλου', 'cover', post.cover) +
     field('Περιγραφή εξωφύλλου για αναγνώστες οθόνης', 'coverAlt', post.coverAlt) +
     area('Αρχεία συλλογής (αναγνωριστικό και περιγραφή ανά γραμμή)', 'media', post.media?.map(file => file.id + ' ' + file.label).join('\n')) +
@@ -217,7 +267,10 @@ function edit(post, revisions, draftsOnly = false) {
       '<form class="inline" method="post" action="/admin/restore"><input type="hidden" name="slug" value="' + slug + '">' +
       '<input type="hidden" name="version" value="' + row.version + '"><input type="hidden" name="expected" value="' + post.version + '">' +
       '<button>Επαναφορά έκδοσης ' + row.version + '</button></form>').join('') + '</section>' : '') +
+    '<section class="editor-upload"><h2>Μεταφόρτωση αρχείου για το άρθρο</h2><p>Έως 16 MiB ανά αρχείο. JPEG, PNG, WebP, MP3, WAV, MP4 ή PDF.</p>' +
+    uploadForm(uploadLimit, true) + '</section>' +
     '<p><a href="/admin/media" target="_blank" rel="noopener">Βιβλιοθήκη αρχείων και μεταφόρτωση</a></p></div>';
 }
 
-module.exports = { title, subtitle, escape, link, sourceReference, layout, cards, home, article, field, area, edit };
+module.exports = { title, subtitle, escape, link, sourceReference, layout, cards, home, article, previewImage, previewCard, field, area, uploadForm, edit };
+

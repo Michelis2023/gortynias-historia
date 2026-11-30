@@ -97,6 +97,16 @@ blockquote { border-inline-start:2px solid var(--accent); padding-inline:1rem; f
 .editorial-posts { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:0 2rem; }
 .editorial-post { padding:1.15rem 0 1.5rem; border-top:1px solid var(--edge); }
 .editorial-post h3 { margin:.4rem 0; font-size:clamp(1.35rem,2.4vw,1.85rem); }
-.editorial-post img { width:100%; aspect-ratio:16/9; object-fit:cover; margin-bottom:.6rem; }
+'.post-preview { display:block; position:relative; margin-bottom:.75rem; overflow:hidden; border-radius:.25rem; background:var(--panel); }
+.post-preview img,.post-preview video { display:block; width:100%; aspect-ratio:16/9; object-fit:cover; }
+.post-preview span { position:absolute; inset:auto auto .55rem .55rem; padding:.2rem .5rem; border-radius:.2rem; color:white; background:#172a23; font-size:.85rem; }
+.post-subtitle { margin:.3rem 0; font-weight:600; }
+.article-subtitle { margin-top:.2rem; font-size:clamp(1.2rem,3vw,1.55rem); font-weight:600; }
+.editor-upload { margin-top:1.5rem; }
+[data-upload-actions][hidden],[data-cover][hidden] { display:none; }
 @media (max-width:58rem) { .feature-grid { grid-template-columns:repeat(2,minmax(0,1fr)); } }
 @media (max-width:31rem) { .editorial-posts { grid-template-columns:1fr; } .feature-copy,.feature-credit { padding-inline:.7rem; } .credit { inset:auto .75rem .4rem .75rem; } }
+
+
+.youtube-preview { display:block; width:min(100%,30rem); aspect-ratio:16/9; object-fit:cover; margin:.5rem 0; }
+[data-youtube][open] .youtube-preview { display:none; }

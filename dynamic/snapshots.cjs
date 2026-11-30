@@ -2,7 +2,7 @@
 
 const { backup, DatabaseSync } = require('node:sqlite');
 const { dirname, join } = require('node:path');
-const { mkdirSync, readdirSync, renameSync, rmSync } = require('node:fs');
+const { mkdirSync, readdirSync, renameSync, rmSync, statSync } = require('node:fs');
 
 const tables = ['posts', 'revisions', 'media', 'views', 'settings', 'submissions'];
 
@@ -25,7 +25,7 @@ function snapshots(db, path) {
     return join(directory, id + '.sqlite');
   }
 
-  async function create() {
+  async function create(checkCapacity) {
     if (saving) error(409, 'Δημιουργείται ήδη αντίγραφο.');
     if (list().length >= 3) error(409, 'Έχουν αποθηκευτεί τρία αντίγραφα. Διαγράψτε ένα για να συνεχίσετε.');
     saving = true;
@@ -38,6 +38,7 @@ function snapshots(db, path) {
         copy.exec('PRAGMA secure_delete=ON; DELETE FROM editorial_sessions; DELETE FROM editorial_users; DELETE FROM sessions; DELETE FROM logins; VACUUM;');
         copy.exec('PRAGMA journal_mode=DELETE;');
       } finally { copy.close(); }
+      checkCapacity(statSync(temp).size);
       renameSync(temp, join(directory, id + '.sqlite'));
     } finally {
       rmSync(temp, { force:true });
@@ -62,7 +63,9 @@ function snapshots(db, path) {
     } finally { db.exec('DETACH DATABASE snapshot'); }
   }
 
-  return { list, create, restore, remove: id => rmSync(get(id)) };
+  const totalBytes = () => list().reduce((sum, id) => sum + statSync(get(id)).size, 0);
+  return { list, create, restore, totalBytes, remove: id => rmSync(get(id)) };
 }
 
 module.exports = { snapshots };
+

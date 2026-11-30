@@ -32,30 +32,82 @@ if (share) {
 const editor = document.querySelector('#body-editor');
 const markup = { bold:['**','**'], italic:['_','_'], heading:['\n\n## ','\n\n'], list:['\n\n- ','\n\n'], quote:['\n\n> ','\n\n'] };
 document.querySelectorAll('[data-format]').forEach(button => button.addEventListener('click', () => {
-  const [start,end] = markup[button.dataset.format];
   const selected = editor.value.slice(editor.selectionStart, editor.selectionEnd);
-  editor.setRangeText(start + selected + end, editor.selectionStart, editor.selectionEnd, 'end');
+  if (button.dataset.format === 'link') {
+    const url = prompt('Διεύθυνση συνδέσμου (https://…)')?.trim();
+    if (!url) return;
+    editor.setRangeText('[' + (selected || 'Σύνδεσμος') + '](' + url + ')', editor.selectionStart, editor.selectionEnd, 'end');
+  } else {
+    const [start,end] = markup[button.dataset.format];
+    editor.setRangeText(start + selected + end, editor.selectionStart, editor.selectionEnd, 'end');
+  }
   editor.focus();
 }));
 
-document.querySelector('[data-upload]')?.addEventListener('submit', async event => {
-  event.preventDefault();
-  const form = event.currentTarget;
-  const output = form.querySelector('output');
-  const button = form.querySelector('button');
-  const file = form.elements.file.files[0];
-  if (!file) return;
-  button.disabled = true;
-  output.textContent = 'Μεταφόρτωση…';
-  try {
-    const response = await fetch('/admin/upload', { method:'POST', headers:{ 'Content-Type':file.type || 'application/octet-stream' }, body:file });
-    if (!response.ok) throw new Error();
-    output.textContent = 'Αναγνωριστικό αρχείου ' + await response.text();
-    form.reset();
-  } catch {
-    output.textContent = 'Η μεταφόρτωση απέτυχε. Ελέγξτε τον τύπο και το μέγεθος.';
-  } finally { button.disabled = false; }
-});
+const uploadForm = document.querySelector('[data-upload]');
+if (uploadForm) {
+  const output = uploadForm.querySelector('output');
+  const button = uploadForm.querySelector('button');
+  const actions = uploadForm.querySelector('[data-upload-actions]');
+  const editorForm = document.querySelector('form.editor');
+  const coverButton = uploadForm.querySelector('[data-cover]');
+  const attachButton = uploadForm.querySelector('[data-attach]');
+  let uploaded;
+  const errors = {
+    401:'Η σύνδεσή σας έληξε. Συνδεθείτε ξανά για να συνεχίσετε.',
+    413:'Το αρχείο υπερβαίνει τα 16 MiB.',
+    415:'Ο τύπος του αρχείου δεν υποστηρίζεται.',
+    507:'Ο διαθέσιμος χώρος του αρχείου δεν επαρκεί.',
+  };
+
+  uploadForm.addEventListener('submit', async event => {
+    event.preventDefault();
+    const file = uploadForm.elements.file.files[0];
+    if (!file) return;
+    if (file.size > Number(uploadForm.dataset.limit)) {
+      output.textContent = errors[413];
+      return;
+    }
+    button.disabled = true;
+    if (actions) actions.hidden = true;
+    output.textContent = 'Μεταφόρτωση…';
+    try {
+      const response = await fetch('/admin/upload', { method:'POST', headers:{ 'Content-Type':file.type || 'application/octet-stream' }, body:file });
+      if (!response.ok) {
+        output.textContent = errors[response.status] || 'Η αποθήκευση δεν επιβεβαιώθηκε. Δοκιμάστε ξανά.';
+        return;
+      }
+      const id = (await response.text()).trim();
+      if (!/^[a-f0-9]{32}$/.test(id)) throw new Error('Invalid upload ID');
+      uploaded = {
+        id, title:file.name.replace(/\.[^.]*$/, '').replace(/\s+/g, ' ').trim().slice(0, 240) || 'Συνημμένο αρχείο',
+      };
+      output.textContent = 'Το αρχείο αποθηκεύτηκε. Αναγνωριστικό ' + id;
+      if (actions) {
+        actions.hidden = false;
+        coverButton.hidden = !response.headers.get('X-Media-Type')?.startsWith('image/');
+        attachButton.disabled = false;
+      }
+      uploadForm.reset();
+    } catch {
+      output.textContent = 'Η σύνδεση διακόπηκε. Ελέγξτε τη βιβλιοθήκη αρχείων πριν δοκιμάσετε ξανά.';
+    } finally { button.disabled = false; }
+  });
+
+  attachButton?.addEventListener('click', () => {
+    const media = editorForm.elements.media;
+    media.value = [media.value.trim(), uploaded.id + ' ' + uploaded.title].filter(Boolean).join('\n');
+    attachButton.disabled = true;
+    output.textContent = 'Το αρχείο προστέθηκε στα συνημμένα. Αποθηκεύστε το άρθρο.';
+  });
+
+  coverButton?.addEventListener('click', () => {
+    editorForm.elements.cover.value = uploaded.id;
+    editorForm.elements.coverAlt.value = uploaded.title;
+    editorForm.elements.coverAlt.focus();
+    output.textContent = 'Το εξώφυλλο προστέθηκε. Ελέγξτε την περιγραφή και αποθηκεύστε το άρθρο.';
+  });
+}
 
 if ('serviceWorker' in navigator && !location.pathname.startsWith('/admin')) navigator.serviceWorker.register('/service-worker.js').catch(() => {});
 
@@ -80,3 +132,4 @@ document.querySelectorAll('[data-youtube]').forEach(video => video.addEventListe
   frame.allowFullscreen = true;
   video.append(frame);
 }));
+

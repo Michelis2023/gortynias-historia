@@ -92,6 +92,13 @@ test('public archive and end-to-end editorial workflow', { timeout:15000 }, asyn
   assert.equal(socialBytes.readUInt32BE(20),630);
   assert.notDeepEqual(socialBytes, Buffer.from(await (await get('/social/historia.png')).arrayBuffer()));
   assert.match(await (await get('/search?q=' + encodeURIComponent('απογραφη'))).text(), /\/posts\/apografi1834/);
+  const sitemap = await (await get('/sitemap.xml')).text();
+  const exposedPaths = [...sitemap.matchAll(/<loc>([^<]+)<\/loc>/g)].map(match => new URL(match[1]).pathname);
+  for (const path of exposedPaths) {
+    assert.equal((await get(path)).status, 200, path);
+  }
+  assert.equal((await fetch(origin + '/healthz', { method:'HEAD' })).status, 200);
+  assert.equal((await get('/section/unknown-page')).status, 404);
   assert.equal((await get('/admin/backup')).status,401);
   assert.match(await (await get('/admin')).text(), /name="remember"/);
   assert.equal((await post('/admin/login', { password:secret }, false, 'https://example.com')).status,403);
@@ -113,7 +120,9 @@ test('public archive and end-to-end editorial workflow', { timeout:15000 }, asyn
   assert.equal((await get('/posts/smoke')).status,404);
   assert.equal((await get('/social/smoke.png')).status,404);
   const preview = await post('/admin/preview', draft);
-  assert.match(await preview.text(), /<strong>Μαρτυρία<\/strong> &lt;script&gt;/);
+  const previewHtml = await preview.text();
+  assert.match(previewHtml, /<strong>Μαρτυρία<\/strong> &lt;script&gt;/);
+  assert.match(previewHtml, /Κάρτα δημοσιεύματος/);
   const scheduled = { ...draft, status:'published', publishAt:'2099-01-01T09:00:00+02:00', version:'1' };
   assert.equal((await post('/admin/save', scheduled)).status,303);
   assert.equal((await get('/posts/smoke')).status,404);
@@ -127,11 +136,55 @@ test('public archive and end-to-end editorial workflow', { timeout:15000 }, asyn
   assert.equal((await get('/media/' + id, true)).status,200);
   const bad = await fetch(origin + '/admin/upload', { method:'POST', headers:{ origin:publicOrigin, cookie, 'Content-Type':'image/png' }, body:'<svg></svg>' });
   assert.equal(bad.status,415);
-  assert.equal((await post('/admin/save', { ...scheduled, publishAt:'', version:'2', cover:id, coverAlt:'Δοκιμαστική φωτογραφία' })).status,303);
+  const attachments = [];
+  for (const [type, content, expected] of [
+    ['audio/x-wav', 'RIFF0000WAVE0000', 'audio/wav'],
+    ['video/mp4', '0000ftypisom0000', 'video/mp4'],
+    ['application/octet-stream', '%PDF-1.4\n%%EOF', 'application/pdf'],
+  ]) {
+    const uploaded = await fetch(origin + '/admin/upload', { method:'POST',
+      headers:{ origin:publicOrigin, cookie, 'Content-Type':type }, body:content });
+    assert.equal(uploaded.status,201);
+    assert.equal(uploaded.headers.get('x-media-type'),expected);
+    attachments.push({ id:await uploaded.text(), content, type:expected });
+  }
+  const oversized = await fetch(origin + '/admin/upload', { method:'POST',
+    headers:{ origin:publicOrigin, cookie, 'Content-Type':'application/pdf' }, body:Buffer.alloc(16 * 1024 * 1024 + 1) });
+  assert.equal(oversized.status,413);
+  const complete = { ...scheduled, publishAt:'', version:'2', cover:id, coverAlt:'Δοκιμαστική φωτογραφία',
+    subtitle:'Δοκιμαστικός υπότιτλος', summary:'Σύντομη περιγραφή δοκιμής',
+    youtube:'https://youtu.be/dQw4w9WgXcQ?t=5',
+    body:'[Πηγή έκδοσης](https://example.org/articles?q=1&year=2026) [1]',
+    sources:'https://example.org | Εκδοτικός φορέας',
+    media:attachments.map(file => file.id + ' Δοκιμαστικό συνημμένο').join('\n') };
+  assert.equal((await post('/admin/save', complete)).status,303);
+  for (const file of attachments) {
+    const url = origin + '/media/' + file.id;
+    const head = await fetch(url, { method:'HEAD' });
+    assert.equal(head.status,200);
+    assert.equal(head.headers.get('content-length'),String(file.content.length));
+    assert.equal(head.headers.get('accept-ranges'),'bytes');
+    const suffix = await fetch(url, { headers:{ Range:'bytes=-3' } });
+    assert.equal(suffix.status,206);
+    assert.equal(suffix.headers.get('content-type'),file.type);
+    assert.equal(await suffix.text(),file.content.slice(-3));
+    const unavailable = await fetch(url, { headers:{ Range:'bytes=900-' } });
+    assert.equal(unavailable.status,416);
+    assert.equal(unavailable.headers.get('content-range'),'bytes */' + file.content.length);
+  }
   const published = await get('/posts/smoke');
   const publishedHtml = await published.text();
   assert.equal(published.status,200);
   assert.match(publishedHtml, /og:image/);
+  assert.match(publishedHtml, /Δοκιμαστικός υπότιτλος/);
+  assert.match(publishedHtml, /data-youtube="dQw4w9WgXcQ"/);
+  assert.match(publishedHtml, /<a href="https:\/\/example.org\/articles\?q=1&amp;year=2026">Πηγή έκδοσης<\/a>/);
+  assert.match(publishedHtml, /href="#source-1"/);
+  assert.match(publishedHtml, /<video controls playsinline preload="metadata"/);
+  const cards = await (await get('/section/memories')).text();
+  assert.match(cards, /class="post-preview"/);
+  assert.match(cards, /Δοκιμαστικός υπότιτλος/);
+  assert.match(cards, /Σύντομη περιγραφή δοκιμής/);
   assert.match(publishedHtml, /application\/ld\+json/);
   assert.match(await (await get('/rss.xml')).text(), /\/posts\/smoke/);
   assert.equal((await get('/media/' + id)).status,200);
@@ -145,7 +198,7 @@ test('public archive and end-to-end editorial workflow', { timeout:15000 }, asyn
     try {
       assert.equal(db.prepare('PRAGMA integrity_check').get().integrity_check,'ok');
       assert.equal(db.prepare('SELECT COUNT(*) AS total FROM sessions').get().total,0);
-      assert.equal(db.prepare('SELECT COUNT(*) AS total FROM media').get().total,1);
+      assert.equal(db.prepare('SELECT COUNT(*) AS total FROM media').get().total,4);
     } finally { db.close(); }
   } finally { await rm(directory, { recursive:true, force:true }); }
   assert.equal((await post('/admin/restore', { slug:'smoke', version:'1', expected:'3' })).status,303);
@@ -199,3 +252,4 @@ test('public archive and end-to-end editorial workflow', { timeout:15000 }, asyn
   assert.equal((await post('/admin/logout', {})).status,303);
   assert.equal((await get('/admin/backup', true)).status,401);
 });
+

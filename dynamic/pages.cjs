@@ -55,16 +55,16 @@ function rich(value = '', sources = []) {
   }).join('');
 }
 
-function layout(content, { origin, path = '/', heading = '', description = subtitle, image = '/images/og-image.png', privatePage = false, schema } = {}) {
+function layout(content, { origin, path = '/', heading = '', description = subtitle, socialDescription = description, image = '/images/og-image.png', privatePage = false, schema } = {}) {
   const pageTitle = heading ? heading + ' | ' + title : title;
   const canonical = origin + path;
   const imageUrl = new URL(image, origin).href;
   const tags = privatePage ? '<meta name="robots" content="noindex,nofollow">' :
     '<link rel="canonical" href="' + escape(canonical) + '"><meta name="description" content="' + escape(description) + '">' +
-    [['og:title',pageTitle],['og:description',description],['og:url',canonical],['og:image',imageUrl],['og:image:alt',pageTitle],['og:locale','el_GR'],['og:type',schema?.['@type'] === 'Article' ? 'article' : 'website']]
+    [['og:title',pageTitle],['og:description',socialDescription],['og:url',canonical],['og:image',imageUrl],['og:image:alt',pageTitle],['og:locale','el_GR'],['og:type',schema?.['@type'] === 'Article' ? 'article' : 'website']]
       .map(([name,value]) => '<meta property="' + name + '" content="' + escape(value) + '">').join('') +
     '<meta name="twitter:card" content="summary_large_image"><meta name="twitter:title" content="' + escape(pageTitle) +
-    '"><meta name="twitter:description" content="' + escape(description) + '"><meta name="twitter:image" content="' + escape(imageUrl) + '">';
+    '"><meta name="twitter:description" content="' + escape(socialDescription) + '"><meta name="twitter:image" content="' + escape(imageUrl) + '">';
   const structured = schema ? '<script type="application/ld+json">' + JSON.stringify(schema).replace(/</g, '\\u003c') + '</script>' : '';
   return '<!doctype html><html lang="el"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">' +
     '<title>' + escape(pageTitle) + '</title>' + tags + structured +

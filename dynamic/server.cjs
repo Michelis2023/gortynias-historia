@@ -501,6 +501,7 @@ function postPage(res, post, posts) {
   const description = post.summary || post.teaser || post.subtitle || p.subtitle;
   return html(res, p.article(post, legacy.get(post.legacy), related, origin), {
     heading: post.title, description, path: canonical, image,
+    socialDescription: post.subtitle && post.subtitle !== description ? post.subtitle + ' · ' + description : description,
     schema: { '@context':'https://schema.org', '@type':'Article', headline:post.title, description, ...(post.subtitle ? { alternativeHeadline:post.subtitle } : {}),
       mainEntityOfPage:origin + canonical, image:new URL(image, origin).href, inLanguage:'el', ...((post.legacy || post.imported) ? {} : { datePublished:post.publishAt }) },
   });

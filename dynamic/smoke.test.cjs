@@ -176,6 +176,7 @@ test('public archive and end-to-end editorial workflow', { timeout:15000 }, asyn
   const publishedHtml = await published.text();
   assert.equal(published.status,200);
   assert.match(publishedHtml, /og:image/);
+  assert.match(publishedHtml, /property="og:description" content="Δοκιμαστικός υπότιτλος · Σύντομη περιγραφή δοκιμής"/);
   assert.match(publishedHtml, /Δοκιμαστικός υπότιτλος/);
   assert.match(publishedHtml, /data-youtube="dQw4w9WgXcQ"/);
   assert.match(publishedHtml, /<a href="https:\/\/example.org\/articles\?q=1&amp;year=2026">Πηγή έκδοσης<\/a>/);

@@ -63,7 +63,13 @@ test('public archive and end-to-end editorial workflow', { timeout:15000 }, asyn
   const home = await (await get('/')).text();
   assert.match(home, /Ψηφιακή Εγκυκλοπαίδεια/);
   assert.equal([...home.matchAll(/<li><a href="\/section\//g)].length, 15);
-  assert.match(await (await get('/original')).text(), /id="eklogikoi"/);
+  for (const [path, destination] of [['/original', '/section/archive'], ['/index.html', '/']]) {
+    const formerAddress = await fetch(origin + path, { redirect:'manual' });
+    assert.equal(formerAddress.status,308);
+    assert.equal(formerAddress.headers.get('location'), destination);
+  }
+  assert.match(await (await get('/posts/historia')).text(), /href="\/posts\/eklogikoi"/);
+  assert.match(await (await get('/posts/vivliografia')).text(), /Βιβλιογραφία και ιστορικές πηγές/);
   assert.match(await (await get('/posts/apografi1834')).text(), /<table>/);
   assert.match(home, /Αρχαία Γόρτυνα Αρκαδίας/);
   assert.match(home, /Ανακαλύψτε τη Γορτυνία<\/h2>/);
@@ -93,8 +99,8 @@ test('public archive and end-to-end editorial workflow', { timeout:15000 }, asyn
   const profile = await (await get('/posts/simera')).text();
   assert.match(profile, /7\.915/);
   assert.match(profile, /statistics\.gr/);
-  assert.doesNotMatch(profile, /~9\.000/);
-  assert.match(await (await get('/original')).text(), /~9\.000/);
+  assert.match(profile, /<details><summary>Αρχειακή καταγραφή της περιοχής<\/summary>[\s\S]*~9\.000[\s\S]*<\/details>/);
+  assert.ok(profile.indexOf('7.915') < profile.indexOf('~9.000'));
   assert.match(await (await get('/privacy')).text(), /Global Privacy Control/);
   const manifest = await (await get('/manifest.webmanifest')).json();
   for (const [i,size] of [192,512].entries()) {
@@ -115,7 +121,9 @@ test('public archive and end-to-end editorial workflow', { timeout:15000 }, asyn
   const sitemap = await (await get('/sitemap.xml')).text();
   const exposedPaths = [...sitemap.matchAll(/<loc>([^<]+)<\/loc>/g)].map(match => new URL(match[1]).pathname);
   for (const path of exposedPaths) {
-    assert.equal((await get(path)).status, 200, path);
+    const page = await get(path);
+    assert.equal(page.status, 200, path);
+    assert.doesNotMatch(await page.text(), /michelis2023\.github\.io|href="\/original|αρχική έκδοση|αρχικού ιστοτόπου/i, path);
   }
   assert.equal((await fetch(origin + '/healthz', { method:'HEAD' })).status, 200);
   assert.equal((await get('/section/unknown-page')).status, 404);

@@ -14,9 +14,10 @@ function escape(value = '') {
 }
 
 function link(value = '') {
-  if (/^\/(?:|submit|(?:posts|section)\/[a-z0-9-]{1,80}|media\/[a-f0-9]{32}|original(?:#[a-z0-9]+)?)$/.test(value)) return value;
+  if (/^\/(?:|submit|(?:posts|section)\/[a-z0-9-]{1,80}|media\/[a-f0-9]{32})$/.test(value)) return value;
   try {
     const url = new URL(value);
+    if (url.hostname === 'michelis2023.github.io' && /^\/gortynias-historia(?:\/|$)/i.test(url.pathname)) return '';
     if (['http:', 'https:'].includes(url.protocol)) return url.href;
   } catch {}
   return '';
@@ -77,7 +78,7 @@ function layout(content, { origin, path = '/', heading = '', description = subti
     '<a class="skip" href="#main">Μετάβαση στο περιεχόμενο</a><header class="top"><div class="wrap bar"><a class="brand" href="/"><img src="/icons/192.png?v=2" width="46" height="46" alt=""><span>Γορτυνία<small>Gortynias Historia</small></span></a>' +
     '<nav aria-label="Κεντρική πλοήγηση"><a href="/">Αρχική</a><a href="/section/history">Ιστορία</a><a href="/section/villages">Χωριά</a><a href="/section/memories">Αφηγήσεις</a><a href="/section/archive">Αρχείο</a><a href="/search">Αναζήτηση</a></nav>' +
     '<button type="button" data-theme aria-label="Εναλλαγή φωτεινής και σκοτεινής εμφάνισης">◐</button></div></header>' +
-    '<main id="main">' + content + '</main><footer><div class="wrap bar"><span>Έμπνευση και δημιουργία <strong>' + escape(projectCreator) + '</strong></span><a href="/original">Αρχική έκδοση</a><a href="/rss.xml">RSS</a><a href="/privacy">Ιδιωτικότητα</a><a href="/submit">Στείλτε υλικό</a><a href="/admin">Διαχείριση</a></div></footer></body></html>';
+    '<main id="main">' + content + '</main><footer><div class="wrap bar"><span>Έμπνευση και δημιουργία <strong>' + escape(projectCreator) + '</strong></span><a href="/rss.xml">RSS</a><a href="/privacy">Ιδιωτικότητα</a><a href="/submit">Στείλτε υλικό</a><a href="/admin">Διαχείριση</a></div></footer></body></html>';
 }
 
 function previewImage(post) {
@@ -197,16 +198,18 @@ function home(posts, popular, intro, newsletter, welcome, brandStory) {
 
 function article(post, oldHtml, related, origin, preview = false) {
   const url = encodeURIComponent(origin + '/posts/' + post.slug);
-  const sources = [post.source, ...(post.sources || [])].filter(Boolean).map(sourceReference);
+  const sources = [post.source, ...(post.sources || [])].filter(Boolean).map(sourceReference).filter(source => source.url);
   return '<article class="wrap reading"><p class="eyebrow"><a href="/section/' + post.category + '">' + escape(sections[post.category]) +
     '</a> · ' + kinds[post.kind] + '</p><h1>' + escape(post.title) + '</h1>' +
     (post.subtitle ? '<p class="article-subtitle">' + escape(post.subtitle) + '</p>' : '') +
     (post.author ? '<p class="byline">Γράφει ο ' + escape(post.author) + '</p>' : '') +
     (post.summary ? '<p class="intro">'  + escape(post.summary) + '</p>' : '') +
     (preview ? '<p class="note">Ιδιωτική προεπισκόπηση</p>' : '') +
-    (post.legacy ? '<p class="note">Μεταφορά από την αρχική έκδοση. Η τεκμηρίωση των επιμέρους ισχυρισμών εκκρεμεί.</p>' : '') +
+    (post.legacy ? '<p class="note">Αρχειακό κείμενο. Η τεκμηρίωση των επιμέρους ισχυρισμών βρίσκεται σε εξέλιξη.</p>' : '') +
     (post.cover ? '<img class="cover" src="/media/' + post.cover + '" alt="' + escape(post.coverAlt) + '">' : '') +
-    (oldHtml ? '<div class="legacy">' + oldHtml + '</div>' : '') + rich(post.body, sources) +
+    rich(post.body, sources) +
+    (oldHtml ? '<div class="legacy">' + oldHtml +
+      '<p class="note">Άδεια αρχειακού υλικού <a href="https://creativecommons.org/licenses/by-nc/4.0/">CC BY-NC 4.0</a></p></div>' : '') +
     (post.youtube ? '<p><a href="https://www.youtube.com/watch?v=' + post.youtube + '">Προβολή στο YouTube</a></p>' +
       '<details data-youtube="' + post.youtube + '"><summary>Φόρτωση βίντεο από το YouTube' +
       '<img class="youtube-preview" src="https://i.ytimg.com/vi/' + post.youtube + '/hqdefault.jpg" alt="" loading="lazy" referrerpolicy="no-referrer"></summary></details>' : '') +
@@ -225,7 +228,7 @@ function article(post, oldHtml, related, origin, preview = false) {
     }).join('') +
     (sources.length ? '<h2>Πηγές</h2><ol>' + sources.map(({ url, label }, index) =>
       '<li id="source-' + (index + 1) + '"><a href="' + escape(url) + '">' +
-      escape(label || (url.startsWith('/') ? 'Αρχική έκδοση του ιστοτόπου' : url)) + '</a></li>').join('') + '</ol>' : '') +
+      escape(label || url) + '</a></li>').join('') + '</ol>' : '') +
     (post.tags?.length ? '<p>' + post.tags.map(tag => '<a class="pill" href="/search?q=' + encodeURIComponent(tag) + '">' + escape(tag) + '</a>').join(' ') + '</p>' : '') +
     (preview ? '' : '<div class="share"><button type="button" data-share>Κοινοποίηση</button><a href="https://www.facebook.com/sharer/sharer.php?u=' + url + '">Facebook</a>' +
       '<a href="fb-messenger://share/?link=' + url + '">Messenger</a><a href="viber://forward?text=' + url + '">Viber</a><a href="https://wa.me/?text=' + url + '">WhatsApp</a></div>') +
@@ -290,7 +293,7 @@ function edit(post, revisions, draftsOnly, uploadLimits) {
     '<div class="toolbar" aria-label="Μορφοποίηση">' + Object.entries({ bold:'Έντονα', italic:'Πλάγια', heading:'Επικεφαλίδα', list:'Λίστα', quote:'Παράθεμα', link:'Σύνδεσμος' }).map(([key,text]) =>
       '<button type="button" data-format="' + key + '">' + text + '</button>').join('') + '</div>' +
     area('Κείμενο', 'body', post.body, 'id="body-editor" rows="18"') +
-    (post.legacy ? '<label><input name="legacy" type="checkbox" checked> Εμφάνιση του κειμένου της αρχικής έκδοσης μαζί με το νέο κείμενο</label>' : '') +
+    (post.legacy ? '<label><input name="legacy" type="checkbox" checked> Εμφάνιση του αρχειακού κειμένου μαζί με το κείμενο της καταχώρισης</label>' : '') +
     area('Πηγές (σύνδεσμος ανά γραμμή, προαιρετικά «σύνδεσμος | συγγραφέας και τίτλος»)', 'sources', (post.sources || []).join('\n')) +
     field('Ετικέτες, χωρισμένες με κόμμα', 'tags', post.tags?.join(', ')) +
     field('Σύνδεσμος ή κωδικός βίντεο YouTube', 'youtube', post.youtube) +

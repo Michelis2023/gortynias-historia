@@ -38,13 +38,33 @@ function loadSections() {
   for (const key of Object.keys(sections)) if (!Object.hasOwn(defaults, key)) delete sections[key];
   for (const row of db.prepare("SELECT key,value FROM settings WHERE key LIKE 'category:%'").all()) sections[row.key.slice(9)] = row.value;
 }
-const original = readFileSync(join(__dirname, '..', 'index.html'));
-const legacy = new Map([...original.toString().matchAll(/<section id="([^"]+)"[^>]*>([\s\S]*?)<\/section>/g)].map(match => {
-  const html = match[2].replace(/<(\/?)([a-zA-Z0-9]+)(?:\s[^<>]*)?>/g, (tag, close, name) =>
-    /^(?:div|p|ul|ol|li|span|h[2-6]|cite|table|thead|tbody|tfoot|tr|th|td|aside|strong|em|article|blockquote|br|a)$/.test(name)
-      ? '<' + close + (name === 'a' ? 'span' : name) + '>' : '');
-  return [match[1], html];
+const archiveHtml = readFileSync(join(__dirname, '..', 'index.html'), 'utf8');
+const archiveSections = [...archiveHtml.matchAll(/<section id="([^"]+)"[^>]*>([\s\S]*?)<\/section>/g)];
+const archiveIds = new Set(archiveSections.map(match => match[1]));
+const legacy = new Map(archiveSections.map(([, slug, body]) => {
+  const html = body.replace(/<(\/?)([a-zA-Z0-9]+)(\s[^<>]*)?>/g, (tag, close, name, attributes = '') => {
+    if (name === 'a') {
+      if (close) return '</a>';
+      const destination = attributes.match(/\bhref="#([a-z0-9]+)"/)?.[1];
+      return archiveIds.has(destination) ? '<a href="/posts/' + destination + '">' : '<a>';
+    }
+    if (!/^(?:div|nav|p|ul|ol|li|span|h[2-6]|cite|table|thead|tbody|tfoot|tr|th|td|aside|strong|em|article|blockquote|br)$/.test(name)) return '';
+    const colspan = name === 'td' && attributes.match(/\bcolspan="(\d{1,2})"/)?.[1];
+    return '<' + close + name + (colspan ? ' colspan="' + colspan + '"' : '') + '>';
+  });
+  return [slug, html];
 }));
+const regionIntro = archiveHtml.match(/<p class="hero-desc">([^<]+)<\/p>/)?.[1];
+if (regionIntro) legacy.set('historia', '<p>' + regionIntro + '</p>' + legacy.get('historia'));
+
+function archiveText(post) {
+  if (post.slug === 'simera' && post.imported && !post.legacy) {
+    return '<details><summary>Αρχειακή καταγραφή της περιοχής</summary>' +
+      '<p>Παρακάτω διατηρούνται οι παλαιότερες εκτιμήσεις ως αρχειακό υλικό. Τα διασταυρωμένα στοιχεία για τον δήμο παρατίθενται στο κύριο κείμενο.</p>' +
+      legacy.get('simera') + '</details>';
+  }
+  return legacy.get(post.legacy);
+}
 
 const socialImages = new Map();
 const uploadLimits = { other:16 * 1024 * 1024, video:32 * 1024 * 1024 };
@@ -476,7 +496,7 @@ async function admin(req, res, path, method, upload) {
     const post = validate(data, previous);
     if (draftsOnly && ((previous && previous.status !== 'draft') || post.status !== 'draft')) fail(403, 'Ο συντάκτης επεξεργάζεται μόνο προσχέδια.');
     if (path === '/admin/preview') {
-      return html(res, p.article(post, legacy.get(post.legacy), [], origin, true) + p.previewCard(withTeaser(post)), meta);
+      return html(res, p.article(post, archiveText(post), [], origin, true) + p.previewCard(withTeaser(post)), meta);
     }
     store.save(slug, post, Number(data.get('version')));
     return redirect(res, '/admin/edit?slug=' + slug);
@@ -509,7 +529,7 @@ function postPage(res, post, posts) {
   const canonical = '/posts/' + post.slug;
   const image = p.previewImage(post)?.src || '/social/' + post.slug + '.png';
   const description = post.summary || post.teaser || post.subtitle || p.subtitle;
-  return html(res, p.article(post, legacy.get(post.legacy), related, origin), {
+  return html(res, p.article(post, archiveText(post), related, origin), {
     heading: post.title, description, path: canonical, image,
     socialDescription: post.subtitle && post.subtitle !== description ? post.subtitle + ' · ' + description : description,
     schema: { '@context':'https://schema.org', '@type':'Article', headline:post.title, description, ...(post.subtitle ? { alternativeHeadline:post.subtitle } : {}),
@@ -546,10 +566,7 @@ async function route(req, res, upload) {
     return send(res, 200, 'text/plain', 'ok');
   }
   if (path === '/original' || path === '/index.html') {
-    return send(res, 200, 'text/html; charset=utf-8', original, {
-      'Content-Security-Policy': "default-src 'self'; script-src 'unsafe-inline' 'self'; style-src 'unsafe-inline' 'self' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: https:; object-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'",
-      'X-Robots-Tag': 'noindex',
-    });
+    return send(res, 308, 'text/plain', '', { Location: path === '/original' ? '/section/archive' : '/' });
   }
   if (Object.hasOwn(assets, path)) {
     const [file, type] = assets[path];
@@ -597,8 +614,7 @@ async function route(req, res, upload) {
   const category = path.match(/^\/section\/([a-z0-9-]{1,40})$/)?.[1];
   if (category && Object.hasOwn(sections, category)) {
     const items = posts.filter(post => post.category === category);
-    const extra = category === 'archive' ? '<p><a href="/original">Διαβάστε την αρχική έκδοση του ιστοτόπου</a></p>' :
-      category === 'map' ? p.historicalMap() : '';
+    const extra = category === 'map' ? p.historicalMap() : '';
     return html(res, '<section class="wrap page"><h1>' + p.escape(sections[category]) + '</h1>' + extra + p.cards(items) + '</section>', { path, heading:sections[category] });
   }
   const slug = path.match(/^\/posts\/([a-z0-9-]+)$/)?.[1];

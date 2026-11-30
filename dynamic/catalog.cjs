@@ -38,7 +38,8 @@ const legacy = [
   ['toponymia', 'places', 'Τοπωνύμια της Γορτυνίας', 'research'],
   ['dialektos', 'dictionary', 'Η τοπική διάλεκτος', 'research'],
   ['simera', 'today', 'Η Γορτυνία σήμερα', 'contemporary'],
-  ['vivliografia', 'bibliography', 'Οι πηγές του αρχικού ιστοτόπου', 'research'],
+  ['vivliografia', 'bibliography', 'Βιβλιογραφία και ιστορικές πηγές', 'research'],
 ];
 
 module.exports = { sections, defaults, kinds, legacy };
+

@@ -39,7 +39,12 @@ function openStore(path) {
   }
 
   function decode(row) {
-    return row && { ...JSON.parse(row.data), slug: row.slug, version: row.version };
+    if (!row) return undefined;
+    const data = JSON.parse(row.data);
+    if (row.slug === 'vivliografia' && data.title === 'Οι πηγές του αρχικού ιστοτόπου') {
+      data.title = legacy.find(([slug]) => slug === row.slug)[2];
+    }
+    return { ...data, slug: row.slug, version: row.version };
   }
 
   function get(slug) {
@@ -64,7 +69,7 @@ function openStore(path) {
     transaction(() => {
       for (const [slug, category, title, kind] of legacy) {
         if (!extracts.has(slug)) throw new Error('Missing legacy section ' + slug);
-        const data = JSON.stringify({ title, category, kind, status: 'published', publishAt: '1970-01-01T00:00:00.000Z', body: '', source: '/original#' + slug, legacy: slug });
+        const data = JSON.stringify({ title, category, kind, status: 'published', publishAt: '1970-01-01T00:00:00.000Z', body: '', legacy: slug });
         db.prepare('INSERT OR IGNORE INTO posts VALUES(?,?,1)').run(slug, data);
         db.prepare('INSERT OR IGNORE INTO revisions VALUES(?,1,?)').run(slug, data);
       }

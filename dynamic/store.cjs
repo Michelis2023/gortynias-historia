@@ -14,6 +14,7 @@ const researchSeries = [
   ['gortynia-research-third-series', require('./gortynia-research-third-series.json')],
   ['gortynia-research-fourth-series', require('./gortynia-research-fourth-series.json')],
   ['gortynia-author-essays', essays],
+  ['gortynia-research-fifth-series', require('./gortynia-research-fifth-series.json')],
 ];
 
 function openStore(path) {

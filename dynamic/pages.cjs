@@ -155,7 +155,8 @@ function sectionDirectory(currentPath = '') {
   const groups = additionalKeys.length ? [...sectionGroups, ['Λοιπές ενότητες', additionalKeys]] : sectionGroups;
 
   return '<div class="section-directory">' + groups.map(([label, keys]) =>
-    '<details class="section-group"><summary>' + escape(label) + '</summary><ul>' + keys.map(key => {
+    '<details class="section-group"' + (keys.some(key => currentPath === '/section/' + key) ? ' open' : '') +
+    '><summary>' + escape(label) + '</summary><ul>' + keys.map(key => {
       const href = '/section/' + key;
       return '<li><a href="' + href + '"' + (currentPath === href ? ' aria-current="page"' : '') + '>' +
         escape(sections[key]) + '</a></li>';
@@ -286,6 +287,10 @@ function select(label, name, options, value) {
     '<option value="' + key + '"' + (key === value ? ' selected' : '') + '>' + escape(text) + '</option>').join('') + '</select></label>';
 }
 
+function sectionFilter(category) {
+  return select('Θεματική ενότητα', 'category', { '':'Όλες οι ενότητες', ...sections }, category);
+}
+
 function uploadForm(limits, forEditor = false) {
   const mib = 1024 * 1024;
   return '<p>Βίντεο MP4 έως ' + limits.video / mib + ' MiB. JPEG, PNG, WebP, MP3, WAV και PDF έως ' + limits.other / mib + ' MiB.</p>' +
@@ -339,5 +344,5 @@ function edit(post, revisions, draftsOnly, uploadLimits, saved = false) {
       '<input type="hidden" name="version" value="' + post.version + '"><button>Μεταφορά στον κάδο</button></form></details>' : '') + '</div>';
 }
 
-module.exports = { title, subtitle, projectCreator, welcomeSlug, historicalMap, escape, link, sourceReference, layout, cards, home, article, previewImage, previewCard, field, area, uploadForm, edit };
+module.exports = { title, subtitle, projectCreator, welcomeSlug, historicalMap, escape, link, sourceReference, layout, cards, home, article, previewImage, previewCard, field, area, sectionFilter, uploadForm, edit };
 

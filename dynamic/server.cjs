@@ -350,20 +350,22 @@ async function admin(req, res, path, method, upload) {
     const params = new URL(req.url, origin).searchParams;
     const query = str(params, 'q', 150);
     const filter = str(params, 'status', 20);
+    const category = str(params, 'category', 40);
     const posts = store.list();
     const statuses = { draft:'Προσχέδιο', published:'Δημοσιευμένο', scheduled:'Προγραμματισμένο' };
     const active = posts.filter(post => post.status !== 'trashed' && (!draftsOnly || post.status === 'draft'));
     const rows = active.map(post => ({ post, status:post.status === 'published' && !visible(post) ? 'scheduled' : post.status }))
       .filter(({ post, status }) => (!Object.hasOwn(statuses, filter) || status === filter) &&
+        (!Object.hasOwn(sections, category) || post.category === category) &&
         normalize([post.title, post.author, sections[post.category]].join(' ')).includes(normalize(query)))
       .sort((a,b) => a.post.title.localeCompare(b.post.title, 'el'));
     const trash = posts.filter(post => post.status === 'trashed');
     const library = '<section><h2>Καταχωρίσεις</h2><form class="admin-filter" method="get" action="/admin">' +
-      p.field('Αναζήτηση τίτλου, συγγραφέα ή ενότητας', 'q', query, 'search') +
+      p.field('Τίτλος ή συγγραφέας', 'q', query, 'search') + p.sectionFilter(category) +
       '<label>Κατάσταση<select name="status"><option value="">Όλες</option>' +
       Object.entries(statuses).filter(([key]) => !draftsOnly || key === 'draft').map(([key,label]) =>
         '<option value="' + key + '"' + (filter === key ? ' selected' : '') + '>' + label + '</option>').join('') +
-      '</select></label><button>Αναζήτηση</button></form>' +
+      '</select></label><button>Εφαρμογή φίλτρων</button></form>' +
       (rows.length ? '<ul class="admin-posts">' + rows.map(({post,status}) =>
         '<li><div><a href="/admin/edit?slug=' + post.slug + '">' + p.escape(post.title) + '</a><small>' +
         p.escape(sections[post.category]) + '</small></div><span class="admin-status">' + statuses[status] + '</span></li>').join('') +
@@ -665,7 +667,9 @@ async function route(req, res, upload) {
   if (category && Object.hasOwn(sections, category)) {
     const items = posts.filter(post => post.category === category);
     const extra = category === 'map' ? p.historicalMap() : '';
-    return html(res, '<section class="wrap page"><h1>' + p.escape(sections[category]) + '</h1>' + extra + p.cards(items) + '</section>', { path, heading:sections[category] });
+    return html(res, '<section class="wrap page"><h1>' + p.escape(sections[category]) + '</h1>' +
+      '<p><a href="/search?category=' + category + '">Αναζήτηση σε αυτή την ενότητα</a></p>' +
+      extra + p.cards(items) + '</section>', { path, heading:sections[category] });
   }
   const slug = path.match(/^\/posts\/([a-z0-9-]+)$/)?.[1];
   if (slug) {
@@ -688,10 +692,16 @@ async function route(req, res, upload) {
       'Μπορείτε να διαγραφείτε από τον σύνδεσμο στο email ενημέρωσης. <a href="https://follow.it/info/privacy">Πολιτική απορρήτου του follow.it</a>.</p></div>', { path, heading:'Ιδιωτικότητα' });
   }
   if (path === '/search') {
-    const query = (url.searchParams.get('q') || '').trim().slice(0,150);
+    const query = str(url.searchParams, 'q', 150);
+    const requestedCategory = str(url.searchParams, 'category', 40);
+    const category = Object.hasOwn(sections, requestedCategory) ? requestedCategory : '';
+    const candidates = category ? posts.filter(post => post.category === category) : posts;
+    const matches = query ? find(candidates, query) : candidates;
     return html(res, '<section class="wrap page"><h1>Αναζήτηση</h1><form class="form" action="/search">' +
-      p.field('Λέξεις αναζήτησης','q',query,'search','required maxlength="150"') + '<button>Αναζήτηση</button></form>' +
-      (query ? '<h2>Αποτελέσματα</h2>' + p.cards(find(posts, query)) : '') + '</section>', { path, heading:'Αναζήτηση' });
+      p.field('Λέξεις αναζήτησης','q',query,'search','maxlength="150"') + p.sectionFilter(category) +
+      '<button>Αναζήτηση</button></form>' +
+      (query || category ? '<h2>Αποτελέσματα (' + matches.length + ')</h2>' + p.cards(matches) : '') +
+      '</section>', { path, heading:'Αναζήτηση' });
   }
   if (path === '/rss.xml') {
     const entries = posts.slice(0,50).map(post => {

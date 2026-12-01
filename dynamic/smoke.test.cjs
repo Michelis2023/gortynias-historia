@@ -150,6 +150,19 @@ test('public archive and end-to-end editorial workflow', { timeout:15000 }, asyn
   for (const key of ['memories','literature','photos','testimonies','map']) {
     assert.match(await (await get('/section/' + key)).text(), /<a href="\/posts\//);
   }
+  for (const { slug, sources } of require('./gortynia-research-fifth-series.json')) {
+    const article = await get('/posts/' + slug);
+    assert.equal(article.status, 200, slug);
+    const content = await article.text();
+    assert.match(content, /<h2>Πηγές<\/h2>/, slug);
+    assert.equal([...content.matchAll(/<li id="source-/g)].length, sources.length, slug);
+  }
+  const filtered = await (await get('/search?category=history&q=' + encodeURIComponent('Λούσιος'))).text();
+  assert.match(filtered, /<option value="history" selected>/);
+  assert.match(filtered, /\/posts\/pausanias-lousios-gortynios/);
+  assert.doesNotMatch(filtered, /\/posts\/dimitsana-zigovisti-peripatos/);
+  const browse = await (await get('/search?category=people')).text();
+  assert.match(browse, /\/posts\/grigorios-e-mnimi-dimitsana/);
   const gallery = await (await get('/posts/fotothiki-tesseris-opseis-gortynias')).text();
   assert.match(gallery, /class="archive-gallery"/);
   assert.match(gallery, /Dimitsal/);
@@ -207,6 +220,10 @@ test('public archive and end-to-end editorial workflow', { timeout:15000 }, asyn
   assert.match(remembered.headers.get('set-cookie'), /Max-Age=7776000/);
   assert.equal((await get('/admin/backup', true)).status,401);
   cookie = remembered.headers.get('set-cookie').split(';')[0];
+  const shelf = await (await get('/admin?category=people', true)).text();
+  assert.match(shelf, /<option value="people" selected>/);
+  assert.match(shelf, /slug=grigorios-e-mnimi-dimitsana/);
+  assert.doesNotMatch(shelf, /slug=pausanias-lousios-gortynios/);
   const draft = { slug:'smoke', title:'Δοκιμή', category:'memories', kind:'testimony', body:'**Μαρτυρία** <script>alert(1)</script>', status:'draft', version:'0' };
   assert.equal((await post('/admin/save', draft, false)).status,401);
   assert.equal((await post('/admin/save', draft)).status,303);

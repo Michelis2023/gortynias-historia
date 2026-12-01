@@ -34,11 +34,12 @@
     "articles": [
       "kostas-gavras-loutra-iraias"
     ],
-    "src": "https://thumb.wikimedia.org/wikipedia/commons/thumb/6/63/Costa-Gavras_2026.jpg/960px-Costa-Gavras_2026.jpg",
-    "sourceUrl": "https://commons.wikimedia.org/wiki/File:Costa-Gavras_2026.jpg",
-    "caption": "Ο Κώστας Γαβράς στη Γαλλική Ταινιοθήκη, το 2026.",
-    "credit": "ManoSolo13241324",
-    "license": "CC0 1.0"
+    "src": "https://upload.wikimedia.org/wikipedia/commons/f/f3/Costa-Gavras_Cannes_2015.jpg",
+    "sourceUrl": "https://commons.wikimedia.org/wiki/File:Costa-Gavras_Cannes_2015.jpg",
+    "caption": "Ο Κώστας Γαβράς στο Φεστιβάλ των Καννών το 2015.",
+    "credit": "Georges Biard",
+    "license": "CC BY-SA 3.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0/"
   },
   {
     "articles": [
@@ -87,8 +88,8 @@
       "mikis-theodorakis-proforiki-martyria"
     ],
     "src": "https://upload.wikimedia.org/wikipedia/commons/4/4a/Theodorakis_Kaisaria_70s_Mordo_Avrahmov.jpg",
-    "sourceUrl": "https://commons.wikimedia.org/wiki/File:Mikis_Theodorakis_2010_(headshot).jpg",
-    "caption": "Ο Μίκης Θεοδωράκης σε συναυλία στην Καισάρεια, δεκαετία του 1970.",
+    "sourceUrl": "https://commons.wikimedia.org/wiki/File:Theodorakis_Kaisaria_70s_Mordo_Avrahmov.jpg",
+    "caption": "Ο Μίκης Θεοδωράκης στο ρωμαϊκό αμφιθέατρο της Καισάρειας, στο Ισραήλ, τη δεκαετία του 1970.",
     "credit": "Mordo Avrahamov",
     "license": "CC BY-SA 3.0",
     "licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0/"
@@ -105,8 +106,7 @@
   },
   {
     "articles": [
-      "kastro-karytainas-diavaseis",
-      "othomanoi-karytainas-eggrafha-dimitsanas"
+      "kastro-karytainas-diavaseis"
     ],
     "src": "https://thumb.wikimedia.org/wikipedia/commons/thumb/b/b2/Karytaina_Castle_01.jpg/960px-Karytaina_Castle_01.jpg",
     "sourceUrl": "https://commons.wikimedia.org/wiki/File:Karytaina_Castle_01.jpg",
@@ -121,7 +121,7 @@
     ],
     "src": "https://thumb.wikimedia.org/wikipedia/commons/thumb/b/bd/Philosophou.jpg/960px-Philosophou.jpg",
     "sourceUrl": "https://commons.wikimedia.org/wiki/File:Philosophou.jpg",
-    "caption": "Η Παλαιά Μονή Φιλοσόφου στη χαράδρα του Λούσιου.",
+    "caption": "Η Παλαιά Μονή Φιλοσόφου στη χαράδρα του Λούσιου, με τη Νέα Μονή στο βάθος.",
     "credit": "Roman Klementschitz",
     "license": "CC BY-SA 3.0",
     "licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0/"
@@ -155,7 +155,6 @@
     "articles": [
       "simera",
       "dimitsana-zigovisti-peripatos",
-      "deltio-dimitsaniton-1964",
       "dimitsana-chorio"
     ],
     "src": "https://upload.wikimedia.org/wikipedia/commons/thumb/3/3e/DimitsanaArkadiasPanoramicView.jpg/1280px-DimitsanaArkadiasPanoramicView.jpg",
@@ -179,8 +178,7 @@
   },
   {
     "articles": [
-      "lagkadia-mastoroi-petras",
-      "laografiko-cheirografo-lagkadia"
+      "lagkadia-mastoroi-petras"
     ],
     "src": "https://upload.wikimedia.org/wikipedia/commons/thumb/7/7e/Langadia.JPG/500px-Langadia.JPG",
     "sourceUrl": "https://commons.wikimedia.org/wiki/File:Langadia.JPG",
@@ -201,9 +199,7 @@
   },
   {
     "articles": [
-      "stemnitsa-chorio",
-      "stemnitsa-argyrochrysochoia",
-      "stemnitsa-laografiko-mouseio"
+      "stemnitsa-chorio"
     ],
     "src": "https://upload.wikimedia.org/wikipedia/commons/thumb/5/52/Stemnitsa_-_panoramio.jpg/960px-Stemnitsa_-_panoramio.jpg",
     "sourceUrl": "https://commons.wikimedia.org/wiki/File:Stemnitsa_-_panoramio.jpg",
@@ -215,7 +211,6 @@
   {
     "articles": [
       "vytina-chorio",
-      "elliniki-scholi-vytinas",
       "poliouchoi-dimitsanas-vytinas"
     ],
     "src": "https://thumb.wikimedia.org/wikipedia/commons/thumb/a/a1/%CE%A0%CE%BB%CE%B1%CF%84%CE%B5%CE%AF%CE%B1_%CE%92%CF%85%CF%84%CE%AF%CE%BD%CE%B1%CF%82_0901.jpg/960px-%CE%A0%CE%BB%CE%B1%CF%84%CE%B5%CE%AF%CE%B1_%CE%92%CF%85%CF%84%CE%AF%CE%BD%CE%B1%CF%82_0901.jpg",
@@ -288,8 +283,7 @@
   },
   {
     "articles": [
-      "valtesiniko-chorio",
-      "valtesiniko-laografikes-katagrafes"
+      "valtesiniko-chorio"
     ],
     "src": "https://thumb.wikimedia.org/wikipedia/commons/thumb/f/f2/%CE%A0%CF%85%CF%81%CE%B3%CF%8C%CF%83%CF%80%CE%B9%CF%84%CE%BF_%CF%83%CF%84%CE%BF_%CE%92%CE%B1%CE%BB%CF%84%CE%B5%CF%83%CE%B9%CE%BD%CE%AF%CE%BA%CE%BF_2673.jpg/500px-%CE%A0%CF%85%CF%81%CE%B3%CF%8C%CF%83%CF%80%CE%B9%CF%84%CE%BF_%CF%83%CF%84%CE%BF_%CE%92%CE%B1%CE%BB%CF%84%CE%B5%CF%83%CE%B9%CE%BD%CE%AF%CE%BA%CE%BF_2673.jpg",
     "sourceUrl": "https://commons.wikimedia.org/wiki/File:%CE%A0%CF%85%CF%81%CE%B3%CF%8C%CF%83%CF%80%CE%B9%CF%84%CE%BF_%CF%83%CF%84%CE%BF_%CE%92%CE%B1%CE%BB%CF%84%CE%B5%CF%83%CE%B9%CE%BD%CE%AF%CE%BA%CE%BF_2673.jpg",

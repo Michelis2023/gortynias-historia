@@ -129,6 +129,17 @@ test('public archive and end-to-end editorial workflow', { timeout:15000 }, asyn
     assert.doesNotMatch(essay, /github\.com\/Michelis2023\/meletemata-istoria-politismos\/blob\//, slug);
     assert.doesNotMatch(essay, /<h2>Πηγές<\/h2>/, slug);
   }
+  const [dodekaimero] = require('./dodekaimero-essay.json');
+  const dodekaimeroPath = '/posts/' + dodekaimero.slug;
+  assert.ok(essays.includes('href="' + dodekaimeroPath + '"'));
+  const dodekaimeroPage = await get(dodekaimeroPath);
+  assert.equal(dodekaimeroPage.status, 200);
+  const dodekaimeroHtml = await dodekaimeroPage.text();
+  assert.match(dodekaimeroHtml, /Γράφει ο Μιχαήλ Σωτηρίου Μιχαλακόπουλος/);
+  const paragraphs = dodekaimero.body.split('\n\n');
+  assert.equal(paragraphs.length, 16);
+  for (const paragraph of paragraphs) assert.ok(dodekaimeroHtml.includes('<p>' + require('./pages.cjs').escape(paragraph) + '</p>'));
+  assert.ok(dodekaimeroHtml.includes('href="' + dodekaimero.sources[0].split(' | ')[0] + '"'));
   for (const [path, destination] of [['/original', '/section/archive'], ['/index.html', '/']]) {
     const formerAddress = await fetch(origin + path, { redirect:'manual' });
     assert.equal(formerAddress.status,308);
@@ -166,6 +177,7 @@ test('public archive and end-to-end editorial workflow', { timeout:15000 }, asyn
   const villageSlugs = villageProfiles.map(({ slug }) => slug);
   for (const slug of villageSlugs) assert.ok(villageSection.includes('/posts/' + slug), slug);
   assert.match(villageSection, /class="post-preview" href="\/posts\/karytaina-chorio"/);
+  assert.doesNotMatch(villageSection, /class="post-preview" href="\/posts\/stavrodromio-tropaion-chorio"/);
   assert.ok(villageSection.indexOf('/posts/vytina-chorio') < villageSection.indexOf('/posts/dimitsana-chorio'));
   assert.ok(villageSection.indexOf('/posts/tropaia-chorio') < villageSection.indexOf('/posts/choria'));
   for (const { body } of villageProfiles) {

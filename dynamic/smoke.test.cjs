@@ -150,7 +150,7 @@ test('public archive and end-to-end editorial workflow', { timeout:15000 }, asyn
   for (const key of ['memories','literature','photos','testimonies','map']) {
     assert.match(await (await get('/section/' + key)).text(), /<a href="\/posts\//);
   }
-  for (const { slug, sources } of [...require('./gortynia-research-fifth-series.json'), ...require('./gortynia-research-sixth-series.json'), ...require('./kolokotronis-profile.json'), ...require('./gortynia-personalities-series.json')]) {
+  for (const { slug, sources } of [...require('./gortynia-research-fifth-series.json'), ...require('./gortynia-research-sixth-series.json'), ...require('./kolokotronis-profile.json'), ...require('./gortynia-personalities-series.json'), ...require('./gortynia-monasteries-schools-series.json')]) {
     const article = await get('/posts/' + slug);
     assert.equal(article.status, 200, slug);
     const content = await article.text();
@@ -163,7 +163,11 @@ test('public archive and end-to-end editorial workflow', { timeout:15000 }, asyn
   assert.doesNotMatch(filtered, /\/posts\/dimitsana-zigovisti-peripatos/);
   const browse = await (await get('/search?category=people')).text();
   assert.match(browse, /\/posts\/grigorios-e-mnimi-dimitsana/);
+  const monasteries = await (await get('/posts/mones-gortynias-odigos')).text();
+  assert.match(monasteries, /href="\/posts\/palaiomonastiro-valtesiniko"/);
+  assert.match(monasteries, /href="\/posts\/loysios-askitaria-gortynias"/);
   const peopleSection = await (await get('/section/people')).text();
+  assert.match(peopleSection, /michalis-mouroutsos-lagkadia/);
   for (const { slug } of require('./gortynia-personalities-series.json')) {
     assert.ok(peopleSection.includes('/posts/' + slug), slug);
   }

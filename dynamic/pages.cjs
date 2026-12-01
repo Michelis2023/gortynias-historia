@@ -1,6 +1,9 @@
 'use strict';
 
 const { sections, sectionGroups, kinds } = require('./catalog.cjs');
+const editorialImages = new Map(require('./editorial-images.json').flatMap(({ articles, ...image }) =>
+  articles.map(slug => [slug, image])
+));
 const title = 'Γορτυνία – Ιστορία, Μνήμη & Πολιτισμός';
 const projectCreator = 'Μιχαήλ Σωτηρίου Μιχαλακόπουλος';
 const welcomeSlug = 'kalos-irthate-sti-gortynia';
@@ -106,6 +109,11 @@ function layout(content, { origin, path = '/', heading = '', description = subti
     '<main id="main">' + content + '</main><footer><div class="wrap bar"><span>Έμπνευση και δημιουργία <strong>' + escape(projectCreator) + '</strong></span><a href="/#newsletter">Ενημέρωση με email</a><a href="/rss.xml">RSS</a><a href="/privacy">Ιδιωτικότητα</a><a href="/submit">Στείλτε υλικό</a><a href="/admin">Διαχείριση</a></div></footer></body></html>';
 }
 
+function editorialImage(post) {
+  if (post.cover || post.gallery?.length || post.media?.some(file => file.type.startsWith('image/') || file.type.startsWith('video/'))) return;
+  return editorialImages.get(post.slug);
+}
+
 function previewImage(post) {
   if (post.cover) return { src:'/media/' + post.cover, alt:post.coverAlt };
   const photo = post.media?.find(file => file.type.startsWith('image/'));
@@ -114,7 +122,8 @@ function previewImage(post) {
   if (post.slug === welcomeSlug) return { src:brandShare, alt:'' };
   const youtube = post.youtube || post.body?.match(/(?:^|\n)\[\[youtube:([\w-]{11})\]\]/)?.[1];
   if (youtube) return { src:'https://i.ytimg.com/vi/' + youtube + '/hqdefault.jpg', alt:'' };
-  return null;
+  const image = editorialImage(post);
+  return image ? { src:image.src, alt:image.caption } : null;
 }
 
 function opinionLabel(post) {
@@ -130,7 +139,7 @@ function cardContent(post, preview = false) {
   const href = '/posts/' + post.slug;
   const overlay = video || post.youtube ? '<span aria-hidden="true">▶ Βίντεο</span>' : '';
   const media = !thumbnail ? '' : preview ? '<div class="post-preview">' + thumbnail + overlay + '</div>' :
-    '<a class="post-preview" href="' + href + '" aria-label="' + escape(post.title) + '">' + thumbnail + overlay + '</a>';
+    '<a class="post-preview' + (post.category === 'people' && image ? ' portrait-preview' : '') + '" href="' + href + '" aria-label="' + escape(post.title) + '">' + thumbnail + overlay + '</a>';
   const heading = escape(post.title);
   return media + '<span class="eyebrow">' + escape(sections[post.category]) + '</span><h3>' +
     (preview ? heading : '<a href="' + href + '">' + heading + '</a>') + '</h3>' + opinionLabel(post) +
@@ -213,6 +222,16 @@ function mediaFigure(file) {
   return '<p><a href="' + src + '" download>' + label + ' (PDF)</a></p>';
 }
 
+function editorialFigure(post) {
+  const image = editorialImage(post);
+  if (!image) return '';
+  const license = image.licenseUrl ? '<a href="' + escape(image.licenseUrl) + '">' + escape(image.license) + '</a>' : escape(image.license);
+  return '<figure class="editorial-image' + (post.category === 'people' ? ' portrait-image' : '') +
+    '"><img decoding="async" referrerpolicy="no-referrer" src="' + escape(image.src) +
+    '" alt="' + escape(image.caption) + '"><figcaption>' + escape(image.caption) +
+    ' <a href="' + escape(image.sourceUrl) + '">' + escape(image.credit) + '</a> · ' + license + '</figcaption></figure>';
+}
+
 function article(post, oldHtml, related, origin, preview = false) {
   const url = encodeURIComponent(origin + '/posts/' + post.slug);
   const sources = [post.source, ...(post.sources || [])].filter(Boolean).map(sourceReference).filter(source => source.url);
@@ -236,7 +255,7 @@ function article(post, oldHtml, related, origin, preview = false) {
     (preview ? '<p class="note">Ιδιωτική προεπισκόπηση</p>' : '') +
     (post.legacy ? '<p class="note">Αρχειακό κείμενο. Η τεκμηρίωση των επιμέρους ισχυρισμών βρίσκεται σε εξέλιξη.</p>' : '') +
     (post.cover ? '<img class="cover" src="/media/' + post.cover + '" alt="' + escape(post.coverAlt) + '">' : '') +
-    body +
+    editorialFigure(post) + body +
     (oldHtml ? '<div class="legacy">' + oldHtml +
       '<p class="note">Άδεια αρχειακού υλικού <a href="https://creativecommons.org/licenses/by-nc/4.0/">CC BY-NC 4.0</a></p></div>' : '') +
     (post.youtube ? youtubePlayer(post.youtube) : '') +

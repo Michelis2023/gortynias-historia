@@ -167,6 +167,18 @@ test('public archive and end-to-end editorial workflow', { timeout:15000 }, asyn
   assert.match(monasteries, /href="\/posts\/palaiomonastiro-valtesiniko"/);
   assert.match(monasteries, /href="\/posts\/loysios-askitaria-gortynias"/);
   const peopleSection = await (await get('/section/people')).text();
+  assert.match(peopleSection, /class="post-preview portrait-preview" href="\/posts\/giorgos-vasileiou-vytina"/);
+  for (const { articles, src, sourceUrl, credit } of require('./editorial-images.json')) {
+    for (const slug of articles) {
+      const response = await get('/posts/' + slug);
+      assert.equal(response.status, 200, slug);
+      const html = await response.text();
+      assert.ok(html.includes('src="' + src + '"'), slug);
+      assert.ok(html.includes('href="' + sourceUrl + '">'), slug);
+      assert.ok(html.includes(credit), slug);
+      assert.ok(html.includes('property="og:image" content="' + src + '"'), slug);
+    }
+  }
   assert.match(peopleSection, /michalis-mouroutsos-lagkadia/);
   for (const { slug } of require('./gortynia-personalities-series.json')) {
     assert.ok(peopleSection.includes('/posts/' + slug), slug);

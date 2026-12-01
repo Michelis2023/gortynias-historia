@@ -173,3 +173,14 @@ blockquote { border-inline-start:2px solid var(--accent); padding-inline:1rem; f
 .archive-gallery figure { margin:0; }
 .archive-gallery img { width:100%; aspect-ratio:4/3; object-fit:contain; background:var(--panel); }
 .archive-gallery figcaption { font-size:.9rem; }
+
+/* Editorial portraits retain their full framing. */
+.post-preview.portrait-preview img { object-fit:contain; }
+.editorial-image { margin-block:1.55rem 2rem; }
+.editorial-image img {
+  display:block; width:100%; max-height:34rem; object-fit:contain;
+  border-radius:.25rem; background:var(--panel);
+}
+.editorial-image.portrait-image { max-width:24rem; }
+.editorial-image.portrait-image img { width:auto; max-width:100%; max-height:29rem; }
+.editorial-image figcaption { margin-top:.4rem; font-size:.87rem; color:var(--muted); }

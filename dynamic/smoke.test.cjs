@@ -150,7 +150,7 @@ test('public archive and end-to-end editorial workflow', { timeout:15000 }, asyn
   for (const key of ['memories','literature','photos','testimonies','map']) {
     assert.match(await (await get('/section/' + key)).text(), /<a href="\/posts\//);
   }
-  for (const { slug, sources } of require('./gortynia-research-fifth-series.json')) {
+  for (const { slug, sources } of [...require('./gortynia-research-fifth-series.json'), ...require('./gortynia-research-sixth-series.json')]) {
     const article = await get('/posts/' + slug);
     assert.equal(article.status, 200, slug);
     const content = await article.text();

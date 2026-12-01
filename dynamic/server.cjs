@@ -165,7 +165,11 @@ function excerpt(value) {
 
 function withTeaser(post) {
   return {
-    ...post, teaser:post.summary ? '' : legacyTeasers.get(post.legacy) || excerpt((post.body || '').replace(/\[([^\]\n]+)\]\(\S+?\)/g, '$1').replace(/(?:^|\n)(?:## |> |- )|\*\*|_/g, '').replace(/\s+/g, ' ').trim()),
+    ...post, teaser:post.summary ? '' : legacyTeasers.get(post.legacy) || excerpt((post.body || '')
+      .replace(/\[\[(?:media|youtube):[\w-]+\]\]/g, ' ')
+      .replace(/\[([^\]\n]+)\]\(\S+?\)/g, '$1')
+      .replace(/\[[1-9]\d*\]|(?:^|\n)(?:## |> |- )|\*\*|_/g, '')
+      .replace(/\s+/g, ' ').trim()),
   };
 }
 
@@ -351,12 +355,16 @@ async function admin(req, res, path, method, upload) {
     const query = str(params, 'q', 150);
     const filter = str(params, 'status', 20);
     const category = str(params, 'category', 40);
+    const withoutPreview = params.get('preview') === 'missing';
     const posts = store.list();
     const statuses = { draft:'Προσχέδιο', published:'Δημοσιευμένο', scheduled:'Προγραμματισμένο' };
     const active = posts.filter(post => post.status !== 'trashed' && (!draftsOnly || post.status === 'draft'));
-    const rows = active.map(post => ({ post, status:post.status === 'published' && !visible(post) ? 'scheduled' : post.status }))
-      .filter(({ post, status }) => (!Object.hasOwn(statuses, filter) || status === filter) &&
-        (!Object.hasOwn(sections, category) || post.category === category) &&
+    const rows = active.map(post => ({
+      post, status:post.status === 'published' && !visible(post) ? 'scheduled' : post.status,
+      hasPreview:p.hasPreviewMedia(post),
+    }))
+      .filter(({ post, status, hasPreview }) => (!Object.hasOwn(statuses, filter) || status === filter) &&
+        (!Object.hasOwn(sections, category) || post.category === category) && (!withoutPreview || !hasPreview) &&
         normalize([post.title, post.author, sections[post.category]].join(' ')).includes(normalize(query)))
       .sort((a,b) => a.post.title.localeCompare(b.post.title, 'el'));
     const trash = posts.filter(post => post.status === 'trashed');
@@ -365,10 +373,16 @@ async function admin(req, res, path, method, upload) {
       '<label>Κατάσταση<select name="status"><option value="">Όλες</option>' +
       Object.entries(statuses).filter(([key]) => !draftsOnly || key === 'draft').map(([key,label]) =>
         '<option value="' + key + '"' + (filter === key ? ' selected' : '') + '>' + label + '</option>').join('') +
-      '</select></label><button>Εφαρμογή φίλτρων</button></form>' +
-      (rows.length ? '<ul class="admin-posts">' + rows.map(({post,status}) =>
-        '<li><div><a href="/admin/edit?slug=' + post.slug + '">' + p.escape(post.title) + '</a><small>' +
-        p.escape(sections[post.category]) + '</small></div><span class="admin-status">' + statuses[status] + '</span></li>').join('') +
+      '</select></label><label>Εικόνα ή βίντεο<select name="preview"><option value="">Όλες οι καταχωρίσεις</option>' +
+      '<option value="missing"' + (withoutPreview ? ' selected' : '') + '>Χωρίς προεπισκόπηση</option></select></label>' +
+      '<button>Εφαρμογή φίλτρων</button></form>' +
+      (query || filter || category || withoutPreview ? '<p><a href="/admin">Καθαρισμός φίλτρων</a></p>' : '') +
+      (rows.length ? '<p>' + rows.length + ' ' + (rows.length === 1 ? 'καταχώριση' : 'καταχωρίσεις') + '</p><ul class="admin-posts">' +
+        rows.map(({post,status,hasPreview}) =>
+          '<li><div><a href="/admin/edit?slug=' + post.slug + '">' + p.escape(post.title) + '</a><small>' +
+          p.escape(sections[post.category]) + (hasPreview ? '' : ' · Χωρίς προεπισκόπηση') + '</small></div>' +
+          '<div class="admin-row-actions"><span class="admin-status">' + statuses[status] + '</span>' +
+          (status === 'published' ? '<a href="/posts/' + post.slug + '">Προβολή στο site</a>' : '') + '</div></li>').join('') +
         '</ul>' : '<p>Δεν βρέθηκαν καταχωρίσεις.</p>') + '</section>' +
       (draftsOnly ? '' : '<section><h2>Κάδος</h2><details' + (params.has('trash') ? ' open' : '') + '><summary>Κείμενα στον κάδο (' + trash.length + ')</summary>' +
         '<ul class="admin-posts">' + trash.map(post => '<li><span>' + p.escape(post.title) + '</span>' +
@@ -666,10 +680,13 @@ async function route(req, res, upload) {
   const category = path.match(/^\/section\/([a-z0-9-]{1,40})$/)?.[1];
   if (category && Object.hasOwn(sections, category)) {
     const items = posts.filter(post => post.category === category);
+    if (category === 'villages') {
+      items.sort((a, b) => Number(a.slug === 'choria') - Number(b.slug === 'choria') || a.title.localeCompare(b.title, 'el'));
+    }
     const extra = category === 'map' ? p.historicalMap() : '';
     return html(res, '<section class="wrap page"><h1>' + p.escape(sections[category]) + '</h1>' +
       '<p><a href="/search?category=' + category + '">Αναζήτηση σε αυτή την ενότητα</a></p>' +
-      extra + p.cards(items) + '</section>', { path, heading:sections[category] });
+      extra + p.cards(items, { showCategory:false }) + '</section>', { path, heading:sections[category] });
   }
   const slug = path.match(/^\/posts\/([a-z0-9-]+)$/)?.[1];
   if (slug) {

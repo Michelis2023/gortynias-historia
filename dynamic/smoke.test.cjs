@@ -150,12 +150,24 @@ test('public archive and end-to-end editorial workflow', { timeout:15000 }, asyn
   for (const key of ['memories','literature','photos','testimonies','map']) {
     assert.match(await (await get('/section/' + key)).text(), /<a href="\/posts\//);
   }
-  for (const { slug, sources } of [...require('./gortynia-research-fifth-series.json'), ...require('./gortynia-research-sixth-series.json'), ...require('./kolokotronis-profile.json'), ...require('./gortynia-personalities-series.json'), ...require('./gortynia-monasteries-schools-series.json')]) {
+  for (const { slug, sources } of [...require('./gortynia-research-fifth-series.json'), ...require('./gortynia-research-sixth-series.json'), ...require('./kolokotronis-profile.json'), ...require('./gortynia-personalities-series.json'), ...require('./gortynia-monasteries-schools-series.json'), ...require('./gortynia-villages-guide.json')]) {
     const article = await get('/posts/' + slug);
     assert.equal(article.status, 200, slug);
     const content = await article.text();
     assert.match(content, /<h2>Πηγές<\/h2>/, slug);
     assert.equal([...content.matchAll(/<li id="source-/g)].length, sources.length, slug);
+  }
+  const photoGuide = await (await get('/posts/fotothiki-choria-gortynias')).text();
+  assert.equal([...photoGuide.matchAll(/<figcaption>/g)].length, 8);
+  assert.match(await (await get('/section/photos')).text(), /fotothiki-choria-gortynias/);
+  const villageSection = await (await get('/section/villages')).text();
+  const villageSlugs = require('./gortynia-villages-guide.json').filter(({ category }) => category === 'villages').map(({ slug }) => slug);
+  for (const slug of villageSlugs) assert.ok(villageSection.includes('/posts/' + slug), slug);
+  assert.match(villageSection, /class="post-preview" href="\/posts\/karytaina-chorio"/);
+  assert.ok(villageSection.indexOf('/posts/vytina-chorio') < villageSection.indexOf('/posts/dimitsana-chorio'));
+  assert.ok(villageSection.indexOf('/posts/tropaia-chorio') < villageSection.indexOf('/posts/choria'));
+  for (const { body } of require('./gortynia-villages-guide.json')) {
+    for (const [, path] of body.matchAll(/\]\((\/posts\/[^)]+)\)/g)) assert.equal((await get(path)).status, 200, path);
   }
   const filtered = await (await get('/search?category=history&q=' + encodeURIComponent('Λούσιος'))).text();
   assert.match(filtered, /<option value="history" selected>/);
@@ -255,6 +267,11 @@ test('public archive and end-to-end editorial workflow', { timeout:15000 }, asyn
   assert.match(shelf, /<option value="people" selected>/);
   assert.match(shelf, /slug=grigorios-e-mnimi-dimitsana/);
   assert.doesNotMatch(shelf, /slug=pausanias-lousios-gortynios/);
+  const missingPreviews = await (await get('/admin?category=villages&preview=missing', true)).text();
+  assert.match(missingPreviews, /<option value="missing" selected>/);
+  assert.match(missingPreviews, /slug=stavrodromio-tropaion-chorio/);
+  assert.match(missingPreviews, /href="\/posts\/stavrodromio-tropaion-chorio">Προβολή στο site/);
+  assert.doesNotMatch(missingPreviews, /slug=karytaina-chorio/);
   const draft = { slug:'smoke', title:'Δοκιμή', category:'memories', kind:'testimony', body:'**Μαρτυρία** <script>alert(1)</script>', status:'draft', version:'0' };
   assert.equal((await post('/admin/save', draft, false)).status,401);
   assert.equal((await post('/admin/save', draft)).status,303);

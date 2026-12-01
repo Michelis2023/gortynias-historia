@@ -114,13 +114,25 @@ function editorialImage(post) {
   return editorialImages.get(post.slug);
 }
 
+function previewYoutube(post) {
+  return post.youtube || post.body?.match(/(?:^|\n)\[\[youtube:([\w-]{11})\]\]/)?.[1];
+}
+
+function previewVideo(post) {
+  return post.media?.find(file => file.type.startsWith('video/'));
+}
+
+function hasPreviewMedia(post) {
+  return Boolean(previewImage(post) || previewVideo(post));
+}
+
 function previewImage(post) {
   if (post.cover) return { src:'/media/' + post.cover, alt:post.coverAlt };
   const photo = post.media?.find(file => file.type.startsWith('image/'));
   if (photo) return { src:'/media/' + photo.id, alt:photo.label };
   if (post.gallery?.length) return { src:post.gallery[0].src, alt:post.gallery[0].caption };
   if (post.slug === welcomeSlug) return { src:brandShare, alt:'' };
-  const youtube = post.youtube || post.body?.match(/(?:^|\n)\[\[youtube:([\w-]{11})\]\]/)?.[1];
+  const youtube = previewYoutube(post);
   if (youtube) return { src:'https://i.ytimg.com/vi/' + youtube + '/hqdefault.jpg', alt:'' };
   const image = editorialImage(post);
   return image ? { src:image.src, alt:image.caption } : null;
@@ -130,18 +142,18 @@ function opinionLabel(post) {
   return post.kind === 'opinion' ? '<span class="opinion-label">Γνώμη</span>' : '';
 }
 
-function cardContent(post, preview = false) {
-  const video = post.media?.find(file => file.type.startsWith('video/'));
+function cardContent(post, { preview = false, showCategory = true } = {}) {
+  const video = previewVideo(post);
   const image = previewImage(post);
   const thumbnail = image
     ? '<img loading="lazy" decoding="async" referrerpolicy="no-referrer" src="' + escape(image.src) + '" alt="' + escape(image.alt) + '">'
     : video ? '<video muted playsinline preload="metadata" aria-hidden="true" src="/media/' + video.id + '#t=0.1"></video>' : '';
   const href = '/posts/' + post.slug;
-  const overlay = video || post.youtube ? '<span aria-hidden="true">▶ Βίντεο</span>' : '';
+  const overlay = video || previewYoutube(post) ? '<span aria-hidden="true">▶ Βίντεο</span>' : '';
   const media = !thumbnail ? '' : preview ? '<div class="post-preview">' + thumbnail + overlay + '</div>' :
     '<a class="post-preview' + (post.category === 'people' && image ? ' portrait-preview' : '') + '" href="' + href + '" aria-label="' + escape(post.title) + '">' + thumbnail + overlay + '</a>';
   const heading = escape(post.title);
-  return media + '<span class="eyebrow">' + escape(sections[post.category]) + '</span><h3>' +
+  return media + (showCategory ? '<span class="eyebrow">' + escape(sections[post.category]) + '</span>' : '') + '<h3>' +
     (preview ? heading : '<a href="' + href + '">' + heading + '</a>') + '</h3>' + opinionLabel(post) +
     (post.subtitle ? '<p class="post-subtitle">' + escape(post.subtitle) + '</p>' : '') +
     (post.summary || post.teaser ? '<p>' + escape(post.summary || post.teaser) + '</p>' : '');
@@ -149,13 +161,13 @@ function cardContent(post, preview = false) {
 
 function previewCard(post) {
   return '<section class="wrap page"><h2>Κάρτα δημοσιεύματος</h2><div class="grid"><article class="card">' +
-    cardContent(post, true) + '</article></div></section>';
+    cardContent(post, { preview:true }) + '</article></div></section>';
 }
 
-function cards(posts) {
+function cards(posts, options) {
   if (!posts.length) return '<p>Δεν υπάρχουν ακόμη δημοσιευμένες καταχωρίσεις.</p>';
   return '<div class="grid">' + posts.map(post =>
-    '<article class="card">' + cardContent(post) + '</article>').join('') + '</div>';
+    '<article class="card">' + cardContent(post, options) + '</article>').join('') + '</div>';
 }
 
 function sectionDirectory(currentPath = '') {
@@ -363,5 +375,5 @@ function edit(post, revisions, draftsOnly, uploadLimits, saved = false) {
       '<input type="hidden" name="version" value="' + post.version + '"><button>Μεταφορά στον κάδο</button></form></details>' : '') + '</div>';
 }
 
-module.exports = { title, subtitle, projectCreator, welcomeSlug, historicalMap, escape, link, sourceReference, layout, cards, home, article, previewImage, previewCard, field, area, sectionFilter, uploadForm, edit };
+module.exports = { title, subtitle, projectCreator, welcomeSlug, historicalMap, escape, link, sourceReference, layout, cards, home, article, previewImage, hasPreviewMedia, previewCard, field, area, sectionFilter, uploadForm, edit };
 

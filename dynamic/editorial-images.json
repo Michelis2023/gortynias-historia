@@ -87,7 +87,7 @@
       "mikis-theodorakis-proforiki-martyria"
     ],
     "src": "https://upload.wikimedia.org/wikipedia/commons/4/4a/Theodorakis_Kaisaria_70s_Mordo_Avrahmov.jpg",
-    "sourceUrl": "https://commons.wikimedia.org/wiki/File:Theodorakis_Kaisaria_70s_Mordo_Avrahmov.jpg",
+    "sourceUrl": "https://commons.wikimedia.org/wiki/File:Mikis_Theodorakis_2010_(headshot).jpg",
     "caption": "Ο Μίκης Θεοδωράκης σε συναυλία στην Καισάρεια, δεκαετία του 1970.",
     "credit": "Mordo Avrahamov",
     "license": "CC BY-SA 3.0",
@@ -155,7 +155,8 @@
     "articles": [
       "simera",
       "dimitsana-zigovisti-peripatos",
-      "deltio-dimitsaniton-1964"
+      "deltio-dimitsaniton-1964",
+      "dimitsana-chorio"
     ],
     "src": "https://upload.wikimedia.org/wikipedia/commons/thumb/3/3e/DimitsanaArkadiasPanoramicView.jpg/1280px-DimitsanaArkadiasPanoramicView.jpg",
     "sourceUrl": "https://commons.wikimedia.org/wiki/File:DimitsanaArkadiasPanoramicView.jpg",
@@ -186,5 +187,97 @@
     "caption": "Λιθόκτιστη κατοικία στα Λαγκάδια.",
     "credit": "Dimitsal",
     "license": "Χρήση με αναφορά δημιουργού"
+  },
+  {
+    "articles": [
+      "karytaina-chorio"
+    ],
+    "src": "https://thumb.wikimedia.org/wikipedia/commons/thumb/e/e2/Karytaina_overview.jpg/960px-Karytaina_overview.jpg",
+    "sourceUrl": "https://commons.wikimedia.org/wiki/File:Karytaina_overview.jpg",
+    "caption": "Η Καρύταινα με το κάστρο ψηλά στον λόφο.",
+    "credit": "FilipposTrains",
+    "license": "CC BY-SA 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0/"
+  },
+  {
+    "articles": [
+      "stemnitsa-chorio",
+      "stemnitsa-argyrochrysochoia",
+      "stemnitsa-laografiko-mouseio"
+    ],
+    "src": "https://upload.wikimedia.org/wikipedia/commons/thumb/5/52/Stemnitsa_-_panoramio.jpg/960px-Stemnitsa_-_panoramio.jpg",
+    "sourceUrl": "https://commons.wikimedia.org/wiki/File:Stemnitsa_-_panoramio.jpg",
+    "caption": "Άποψη της Στεμνίτσας από την απέναντι πλαγιά.",
+    "credit": "darkobajic",
+    "license": "CC BY 3.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by/3.0/"
+  },
+  {
+    "articles": [
+      "vytina-chorio",
+      "elliniki-scholi-vytinas",
+      "poliouchoi-dimitsanas-vytinas"
+    ],
+    "src": "https://thumb.wikimedia.org/wikipedia/commons/thumb/a/a1/%CE%A0%CE%BB%CE%B1%CF%84%CE%B5%CE%AF%CE%B1_%CE%92%CF%85%CF%84%CE%AF%CE%BD%CE%B1%CF%82_0901.jpg/960px-%CE%A0%CE%BB%CE%B1%CF%84%CE%B5%CE%AF%CE%B1_%CE%92%CF%85%CF%84%CE%AF%CE%BD%CE%B1%CF%82_0901.jpg",
+    "sourceUrl": "https://commons.wikimedia.org/wiki/File:%CE%A0%CE%BB%CE%B1%CF%84%CE%B5%CE%AF%CE%B1_%CE%92%CF%85%CF%84%CE%AF%CE%BD%CE%B1%CF%82_0901.jpg",
+    "caption": "Η πλατεία της Βυτίνας και ο ναός του Αγίου Τρύφωνα.",
+    "credit": "C messier",
+    "license": "CC BY-SA 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0/"
+  },
+  {
+    "articles": [
+      "lagkadia-chorio"
+    ],
+    "src": "https://thumb.wikimedia.org/wikipedia/commons/thumb/2/28/%CE%9B%CE%B1%CE%B3%CE%BA%CE%AC%CE%B4%CE%B9%CE%B1_%CE%91%CF%81%CE%BA%CE%B1%CE%B4%CE%AF%CE%B1%CF%82_2928_-_2944.jpg/960px-%CE%9B%CE%B1%CE%B3%CE%BA%CE%AC%CE%B4%CE%B9%CE%B1_%CE%91%CF%81%CE%BA%CE%B1%CE%B4%CE%AF%CE%B1%CF%82_2928_-_2944.jpg",
+    "sourceUrl": "https://commons.wikimedia.org/wiki/File:%CE%9B%CE%B1%CE%B3%CE%BA%CE%AC%CE%B4%CE%B9%CE%B1_%CE%91%CF%81%CE%BA%CE%B1%CE%B4%CE%AF%CE%B1%CF%82_2928_-_2944.jpg",
+    "caption": "Πανοραμική άποψη των Λαγκαδίων.",
+    "credit": "C messier",
+    "license": "CC BY-SA 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0/"
+  },
+  {
+    "articles": [
+      "tropaia-chorio"
+    ],
+    "src": "https://upload.wikimedia.org/wikipedia/commons/f/fb/Tropaia.jpg",
+    "sourceUrl": "https://commons.wikimedia.org/wiki/File:Tropaia.jpg",
+    "caption": "Άποψη των Τροπαίων Αρκαδίας.",
+    "credit": "Χρύσα Σωφρονά (Goutara77)",
+    "license": "Χρήση με αναφορά δημιουργού"
+  },
+  {
+    "articles": [
+      "ydrokinisi-lousios-dimitsana"
+    ],
+    "src": "https://upload.wikimedia.org/wikipedia/commons/thumb/d/d9/Gunpowder_watermill_at_Dimitsana_hydropower_museum.JPG/960px-Gunpowder_watermill_at_Dimitsana_hydropower_museum.JPG",
+    "sourceUrl": "https://commons.wikimedia.org/wiki/File:Gunpowder_watermill_at_Dimitsana_hydropower_museum.JPG",
+    "caption": "Ο μπαρουτόμυλος στο Υπαίθριο Μουσείο Υδροκίνησης της Δημητσάνας.",
+    "credit": "Dkoukoul",
+    "license": "CC BY-SA 3.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0/"
+  },
+  {
+    "articles": [
+      "zatouna-chorio"
+    ],
+    "src": "https://thumb.wikimedia.org/wikipedia/commons/thumb/e/ea/%CE%96%CE%AC%CF%84%CE%BF%CF%85%CE%BD%CE%B1-%CE%97_%CE%BA%CE%B5%CE%BD%CF%84%CF%81%CE%B9%CE%BA%CE%AE_%CF%80%CE%BB%CE%B1%CF%84%CE%B5%CE%AF%CE%B1.jpg/500px-%CE%96%CE%AC%CF%84%CE%BF%CF%85%CE%BD%CE%B1-%CE%97_%CE%BA%CE%B5%CE%BD%CF%84%CF%81%CE%B9%CE%BA%CE%AE_%CF%80%CE%BB%CE%B1%CF%84%CE%B5%CE%AF%CE%B1.jpg",
+    "sourceUrl": "https://commons.wikimedia.org/wiki/File:%CE%96%CE%AC%CF%84%CE%BF%CF%85%CE%BD%CE%B1-%CE%97_%CE%BA%CE%B5%CE%BD%CF%84%CF%81%CE%B9%CE%BA%CE%AE_%CF%80%CE%BB%CE%B1%CF%84%CE%B5%CE%AF%CE%B1.jpg",
+    "caption": "Η κεντρική πλατεία της Ζάτουνας.",
+    "credit": "PLAKLE",
+    "license": "CC BY-SA 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0/"
+  },
+  {
+    "articles": [
+      "valtesiniko-chorio",
+      "valtesiniko-laografikes-katagrafes"
+    ],
+    "src": "https://thumb.wikimedia.org/wikipedia/commons/thumb/f/f2/%CE%A0%CF%85%CF%81%CE%B3%CF%8C%CF%83%CF%80%CE%B9%CF%84%CE%BF_%CF%83%CF%84%CE%BF_%CE%92%CE%B1%CE%BB%CF%84%CE%B5%CF%83%CE%B9%CE%BD%CE%AF%CE%BA%CE%BF_2673.jpg/500px-%CE%A0%CF%85%CF%81%CE%B3%CF%8C%CF%83%CF%80%CE%B9%CF%84%CE%BF_%CF%83%CF%84%CE%BF_%CE%92%CE%B1%CE%BB%CF%84%CE%B5%CF%83%CE%B9%CE%BD%CE%AF%CE%BA%CE%BF_2673.jpg",
+    "sourceUrl": "https://commons.wikimedia.org/wiki/File:%CE%A0%CF%85%CF%81%CE%B3%CF%8C%CF%83%CF%80%CE%B9%CF%84%CE%BF_%CF%83%CF%84%CE%BF_%CE%92%CE%B1%CE%BB%CF%84%CE%B5%CF%83%CE%B9%CE%BD%CE%AF%CE%BA%CE%BF_2673.jpg",
+    "caption": "Πυργόσπιτο στο Βαλτεσινίκο Αρκαδίας.",
+    "credit": "C messier",
+    "license": "CC BY-SA 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0/"
   }
 ]

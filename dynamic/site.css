@@ -129,7 +129,7 @@ blockquote { border-inline-start:2px solid var(--accent); padding-inline:1rem; f
 .editorial-posts { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:0 2rem; }
 .editorial-post { padding:1.15rem 0 1.5rem; border-top:1px solid var(--edge); }
 .editorial-post h3 { margin:.4rem 0; font-size:clamp(1.35rem,2.4vw,1.85rem); }
-'.post-preview { display:block; position:relative; margin-bottom:.75rem; overflow:hidden; border-radius:.25rem; background:var(--panel); }
+.post-preview { display:block; position:relative; margin-bottom:.75rem; overflow:hidden; border-radius:.25rem; background:var(--panel); }
 .post-preview img,.post-preview video { display:block; width:100%; aspect-ratio:16/9; object-fit:cover; }
 .post-preview span { position:absolute; inset:auto auto .55rem .55rem; padding:.2rem .5rem; border-radius:.2rem; color:white; background:#172a23; font-size:.85rem; }
 .post-subtitle { margin:.3rem 0; font-weight:600; }
@@ -157,6 +157,7 @@ blockquote { border-inline-start:2px solid var(--accent); padding-inline:1rem; f
 .admin-posts li { display:flex; flex-wrap:wrap; gap:.5rem 1rem; justify-content:space-between; align-items:center; padding:.75rem .85rem; border-bottom:1px solid var(--edge); }
 .admin-posts small { display:block; color:var(--muted); }
 .admin-posts a { font-weight:650; }
+.admin-row-actions { display:flex; flex-wrap:wrap; align-items:center; gap:.35rem .85rem; }
 .admin-status { border:1px solid var(--edge); border-radius:1rem; padding:.1rem .7rem; font-size:.86rem; }
 .admin-trash { margin-top:2rem; }
 .reading figure img { max-width:100%; height:auto; }

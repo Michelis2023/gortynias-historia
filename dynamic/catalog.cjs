@@ -22,6 +22,15 @@ const defaults = Object.freeze({
 
 const sections = Object.assign(Object.create(null), defaults);
 
+const sectionGroups = [
+  ['Ιστορία', ['history', 'people']],
+  ['Χωριά και τόποι', ['villages', 'places', 'map']],
+  ['Κείμενα και αφηγήσεις', ['memories', 'literature', 'essays']],
+  ['Παράδοση και πολιτισμός', ['folklore', 'dictionary']],
+  ['Αρχείο και πηγές', ['archive', 'census', 'photos', 'testimonies', 'bibliography']],
+  ['Η Γορτυνία σήμερα', ['today', 'articles']],
+];
+
 const kinds = Object.freeze({
   research: 'Ιστορική έρευνα',
   document: 'Αρχειακό τεκμήριο',
@@ -46,5 +55,5 @@ const legacy = [
   ['vivliografia', 'bibliography', 'Βιβλιογραφία και ιστορικές πηγές', 'research'],
 ];
 
-module.exports = { sections, defaults, kinds, legacy };
+module.exports = { sections, defaults, sectionGroups, kinds, legacy };
 

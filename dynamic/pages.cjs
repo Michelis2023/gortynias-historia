@@ -1,6 +1,6 @@
 'use strict';
 
-const { sections, kinds } = require('./catalog.cjs');
+const { sections, sectionGroups, kinds } = require('./catalog.cjs');
 const title = 'Γορτυνία – Ιστορία, Μνήμη & Πολιτισμός';
 const projectCreator = 'Μιχαήλ Σωτηρίου Μιχαλακόπουλος';
 const welcomeSlug = 'kalos-irthate-sti-gortynia';
@@ -100,11 +100,8 @@ function layout(content, { origin, path = '/', heading = '', description = subti
     '<link rel="stylesheet" href="/site.css"><link rel="manifest" href="/manifest.webmanifest"><link rel="icon" type="image/png" href="/icons/192.png?v=2"><link rel="apple-touch-icon" href="/icons/192.png?v=2"><meta name="theme-color" content="#17372d">' +
     '<link rel="alternate" type="application/rss+xml" href="/rss.xml"><script src="/site.js" defer></script></head><body>' +
     '<a class="skip" href="#main">Μετάβαση στο περιεχόμενο</a><header class="top"><div class="wrap bar"><a class="brand" href="/"><img src="/icons/192.png?v=2" width="46" height="46" alt=""><span>Γορτυνία<small>Gortynias Historia</small></span></a>' +
-    '<nav aria-label="Κεντρική πλοήγηση"><details class="section-menu"><summary>Ενότητες</summary><ul id="site-sections">' +
-    Object.entries(sections).map(([key,label]) => {
-      const href = '/section/' + key;
-      return '<li><a href="' + href + '"' + (path === href ? ' aria-current="page"' : '') + '>' + escape(label) + '</a></li>';
-    }).join('') + '</ul></details><a class="header-search" href="/search">Αναζήτηση</a></nav>' +
+    '<nav aria-label="Κεντρική πλοήγηση"><details class="section-menu"><summary>Ενότητες</summary>' +
+    '<div id="site-sections">' + sectionDirectory(path) + '</div></details><a class="header-search" href="/search">Αναζήτηση</a></nav>' +
     '<button type="button" data-theme aria-label="Εναλλαγή φωτεινής και σκοτεινής εμφάνισης">◐</button></div></header>' +
     '<main id="main">' + content + '</main><footer><div class="wrap bar"><span>Έμπνευση και δημιουργία <strong>' + escape(projectCreator) + '</strong></span><a href="/#newsletter">Ενημέρωση με email</a><a href="/rss.xml">RSS</a><a href="/privacy">Ιδιωτικότητα</a><a href="/submit">Στείλτε υλικό</a><a href="/admin">Διαχείριση</a></div></footer></body></html>';
 }
@@ -120,6 +117,10 @@ function previewImage(post) {
   return null;
 }
 
+function opinionLabel(post) {
+  return post.kind === 'opinion' ? '<span class="opinion-label">Γνώμη</span>' : '';
+}
+
 function cardContent(post, preview = false) {
   const video = post.media?.find(file => file.type.startsWith('video/'));
   const image = previewImage(post);
@@ -132,7 +133,7 @@ function cardContent(post, preview = false) {
     '<a class="post-preview" href="' + href + '" aria-label="' + escape(post.title) + '">' + thumbnail + overlay + '</a>';
   const heading = escape(post.title);
   return media + '<span class="eyebrow">' + escape(sections[post.category]) + '</span><h3>' +
-    (preview ? heading : '<a href="' + href + '">' + heading + '</a>') + '</h3>' +
+    (preview ? heading : '<a href="' + href + '">' + heading + '</a>') + '</h3>' + opinionLabel(post) +
     (post.subtitle ? '<p class="post-subtitle">' + escape(post.subtitle) + '</p>' : '') +
     (post.summary || post.teaser ? '<p>' + escape(post.summary || post.teaser) + '</p>' : '');
 }
@@ -148,58 +149,17 @@ function cards(posts) {
     '<article class="card">' + cardContent(post) + '</article>').join('') + '</div>';
 }
 
-const featuredSections = [
-  [
-    "history",
-    "Ιστορία και κληρονομιά",
-    "Ένα ταξίδι στους αιώνες",
-    "https://thumb.wikimedia.org/wikipedia/commons/thumb/1/10/%CE%91%CF%81%CF%87%CE%B1%CE%AF%CE%B1_%CE%93%CF%8C%CF%81%CF%84%CF%85%CE%BD%CE%B1_3497.jpg/960px-%CE%91%CF%81%CF%87%CE%B1%CE%AF%CE%B1_%CE%93%CF%8C%CF%81%CF%84%CF%85%CE%BD%CE%B1_3497.jpg",
-    "Αρχαία Γόρτυνα",
-    "https://commons.wikimedia.org/wiki/File:%CE%91%CF%81%CF%87%CE%B1%CE%AF%CE%B1_%CE%93%CF%8C%CF%81%CF%84%CF%85%CE%BD%CE%B1_3497.jpg",
-    "C messier",
-    "CC BY-SA 4.0",
-    "https://creativecommons.org/licenses/by-sa/4.0/"
-  ],
-  [
-    "villages",
-    "Τα χωριά μας",
-    "Τόποι, άνθρωποι και παραδόσεις",
-    "https://upload.wikimedia.org/wikipedia/commons/thumb/3/3e/DimitsanaArkadiasPanoramicView.jpg/1280px-DimitsanaArkadiasPanoramicView.jpg",
-    "Πανοραμική άποψη της Δημητσάνας",
-    "https://commons.wikimedia.org/wiki/File:DimitsanaArkadiasPanoramicView.jpg",
-    "Thanasoulas10",
-    "CC0",
-    "https://creativecommons.org/publicdomain/zero/1.0/"
-  ],
-  [
-    "memories",
-    "Ιστορίες και αναμνήσεις",
-    "Οι φωνές του παρελθόντος",
-    "https://thumb.wikimedia.org/wikipedia/commons/thumb/b/b2/Lousiosgorge_with-monasteries.jpg/500px-Lousiosgorge_with-monasteries.jpg",
-    "Το φαράγγι του Λούσιου",
-    "https://commons.wikimedia.org/wiki/File:Lousiosgorge_with-monasteries.jpg",
-    "Ulrichstill",
-    "CC BY-SA 2.0 DE",
-    "https://creativecommons.org/licenses/by-sa/2.0/de/"
-  ],
-  [
-    "archive",
-    "Ψηφιακό ιστορικό αρχείο",
-    "Τεκμήρια και ιστορικές πηγές",
-    "https://thumb.wikimedia.org/wikipedia/commons/thumb/d/d7/Dimitsana_library.jpeg/500px-Dimitsana_library.jpeg",
-    "Η ιστορική βιβλιοθήκη Δημητσάνας",
-    "https://commons.wikimedia.org/wiki/File:Dimitsana_library.jpeg",
-    "Sp!ros",
-    "CC BY-SA 4.0",
-    "https://creativecommons.org/licenses/by-sa/4.0/"
-  ]
-];
+function sectionDirectory(currentPath = '') {
+  const groupedKeys = new Set(sectionGroups.flatMap(([, keys]) => keys));
+  const additionalKeys = Object.keys(sections).filter(key => !groupedKeys.has(key));
+  const groups = additionalKeys.length ? [...sectionGroups, ['Λοιπές ενότητες', additionalKeys]] : sectionGroups;
 
-function sectionHighlights() {
-  return '<div class="feature-grid">' + featuredSections.map(([key,label,description,url,alt,source,credit,license,licenseUrl]) =>
-    '<article class="feature"><a class="feature-link" href="/section/' + key + '"><img loading="lazy" decoding="async" src="' + url +
-    '" alt="' + escape(alt) + '"><div class="feature-copy"><h3>' + escape(label) + '</h3><p>' + escape(description) + '</p></div></a>' +
-    '<p class="feature-credit"><a href="' + source + '">' + escape(credit) + '</a> · <a href="' + licenseUrl + '">' + license + '</a> · περικοπή προβολής</p></article>'
+  return '<div class="section-directory">' + groups.map(([label, keys]) =>
+    '<details class="section-group"><summary>' + escape(label) + '</summary><ul>' + keys.map(key => {
+      const href = '/section/' + key;
+      return '<li><a href="' + href + '"' + (currentPath === href ? ' aria-current="page"' : '') + '>' +
+        escape(sections[key]) + '</a></li>';
+    }).join('') + '</ul></details>'
   ).join('') + '</div>';
 }
 
@@ -228,11 +188,11 @@ function home(posts, popular, intro, newsletter, welcome, brandStory) {
     '<p class="eyebrow">Gortynias Historia</p><h1>Γορτυνία <span>Ιστορία · Μνήμη · Πολιτισμός</span></h1><p class="hero-subtitle">' + subtitle + '</p>' +
     '<p class="motto">Ένας τόπος, αιώνες ιστορίας, ανεξίτηλη μνήμη.</p><a class="button" href="#sections">Εξερευνήστε την εγκυκλοπαίδεια</a></div>' +
     '<div class="credit"><a href="' + photoSource + '">Αρχαία Γόρτυνα Αρκαδίας · C messier</a> <a href="https://creativecommons.org/licenses/by-sa/4.0/">CC BY-SA 4.0</a> · περικοπή προβολής</div></section>' +
-    '<div class="wrap page"><p class="intro">' + escape(intro || 'Η ιστορική Γορτυνία της Αρκαδίας πήρε το όνομά της από την αρχαία Γόρτυνα, κοντά στον Λούσιο. Το αρχείο συγκεντρώνει ιστορικά τεκμήρια, τοπικές αφηγήσεις και λογοτεχνία από την περιοχή.') + '</p><p><a href="https://5a.arch.ntua.gr/project/1193/1688">Πηγή για την ονομασία της Γορτυνίας</a></p>' +
+    '<div class="wrap page home-content"><section id="sections"><h2>Ανακαλύψτε τη Γορτυνία</h2>' + sectionDirectory() + '</section>' +
+    '<section><h2>Πρόσφατες δημοσιεύσεις</h2>' + latestPosts(posts) + '</section>' +
+    '<p class="intro">' + escape(intro || 'Η ιστορική Γορτυνία της Αρκαδίας πήρε το όνομά της από την αρχαία Γόρτυνα, κοντά στον Λούσιο. Το αρχείο συγκεντρώνει ιστορικά τεκμήρια, τοπικές αφηγήσεις και λογοτεχνία από την περιοχή.') + '</p><p><a href="https://5a.arch.ntua.gr/project/1193/1688">Πηγή για την ονομασία της Γορτυνίας</a></p>' +
     (welcome ? '<p class="welcome-link"><a href="/posts/' + welcomeSlug + '">' + escape(welcome.title) + '</a>' +
       (brandStory ? ' <span>·</span> <a href="/posts/' + brandStory.slug + '">Το γεφύρι στο σήμα μας</a>' : '') + '</p>' : '') +
-    '<section id="sections"><h2>Ανακαλύψτε τη Γορτυνία</h2>' + sectionHighlights() + '</section>' +
-    '<section><h2>Πρόσφατες δημοσιεύσεις</h2>' + latestPosts(posts) + '</section>' +
     newsletterSection(newsletter) +
     (popular.length ? '<section><h2>Δημοφιλείς καταχωρίσεις</h2>' + cards(popular) + '</section>' : '') + '</div>';
 }
@@ -268,7 +228,7 @@ function article(post, oldHtml, related, origin, preview = false) {
     return mediaFigure(file);
   });
   return '<article class="wrap reading"><p class="eyebrow"><a href="/section/' + post.category + '">' + escape(sections[post.category]) +
-    '</a> · ' + kinds[post.kind] + '</p><h1>' + escape(post.title) + '</h1>' +
+    '</a> · ' + kinds[post.kind] + '</p><h1>' + escape(post.title) + '</h1>' + opinionLabel(post) +
     (post.subtitle ? '<p class="article-subtitle">' + escape(post.subtitle) + '</p>' : '') +
     (post.author ? '<p class="byline">Γράφει ο ' + escape(post.author) + '</p>' : '') +
     (post.summary ? '<p class="intro">'  + escape(post.summary) + '</p>' : '') +

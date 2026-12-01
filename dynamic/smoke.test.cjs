@@ -108,11 +108,14 @@ test('public archive and end-to-end editorial workflow', { timeout:15000 }, asyn
   assert.match(privacy.headers.get('content-security-policy'), /form-action 'self'$/);
   assert.match(await privacy.text(), /href="https:\/\/follow\.it\/info\/privacy"/);
   assert.match(home, /Ψηφιακή Εγκυκλοπαίδεια/);
-  const menu = home.match(/<details class="section-menu"><summary>Ενότητες<\/summary><ul id="site-sections">([\s\S]*?)<\/ul><\/details>/)?.[1];
+  const menu = home.match(/<div id="site-sections">([\s\S]*?)<\/nav>/)?.[1];
   assert.ok(menu, 'The main header contains the section menu');
   const menuLinks = [...menu.matchAll(/<li><a href="\/section\/([^"]+)"/g)].map(match => match[1]);
-  assert.deepEqual(menuLinks, Object.keys(require('./catalog.cjs').defaults));
-  assert.doesNotMatch(home, /Όλες οι θεματικές ενότητες/);
+  assert.equal([...menu.matchAll(/class="section-group"/g)].length, 6);
+  assert.deepEqual(menuLinks.sort(), Object.keys(require('./catalog.cjs').defaults).sort());
+  const sectionPanel = home.match(/<section id="sections">([\s\S]*?)<\/section>/)?.[1];
+  assert.equal([...sectionPanel.matchAll(/class="section-group"/g)].length, 6);
+  assert.ok(home.indexOf('id="sections"') < home.indexOf('Πρόσφατες δημοσιεύσεις'));
   assert.match(await (await get('/section/essays')).text(), /<a href="\/section\/essays" aria-current="page">Δοκίμια/);
   assert.match(home, /href="\/section\/articles">Άρθρα/);
   assert.match(await (await get('/section/articles')).text(), /<h1>Άρθρα<\/h1>/);
@@ -136,7 +139,6 @@ test('public archive and end-to-end editorial workflow', { timeout:15000 }, asyn
   assert.match(await (await get('/posts/apografi1834')).text(), /<table>/);
   assert.match(home, /Αρχαία Γόρτυνα Αρκαδίας/);
   assert.match(home, /Ανακαλύψτε τη Γορτυνία<\/h2>/);
-  assert.equal([...home.matchAll(/class="feature-link"/g)].length,4);
   assert.match(home, /Πρόσφατες δημοσιεύσεις/);
   assert.match(home, /Έμπνευση και δημιουργία <strong>Μιχαήλ Σωτηρίου Μιχαλακόπουλος<\/strong>/);
   assert.match(home, /<a class="brand" href="\/"><img src="\/icons\/192.png/);
@@ -359,7 +361,9 @@ test('public archive and end-to-end editorial workflow', { timeout:15000 }, asyn
   assert.equal((await post('/admin/save', { ...memberDraft, status:'published', version:'1' })).status,303);
   const memberPublished = await get('/posts/member-workflow');
   assert.equal(memberPublished.status,200);
-  assert.match(await memberPublished.text(), /Γράφει ο Δοκιμαστικός συγγραφέας/);
+  const memberPublishedHtml = await memberPublished.text();
+  assert.match(memberPublishedHtml, /Γράφει ο Δοκιμαστικός συγγραφέας/);
+  assert.match(memberPublishedHtml, /class="opinion-label">Γνώμη/);
   assert.match(await (await get('/section/articles')).text(), /\/posts\/member-workflow/);
   assert.match(await (await get('/admin?q=' + encodeURIComponent('δοκιμαστικος συγγραφεας') + '&status=published',true)).text(), /slug=member-workflow/);
   assert.equal((await post('/admin/trash', { slug:'member-workflow', version:'1' })).status,409);

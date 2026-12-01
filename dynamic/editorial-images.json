@@ -244,7 +244,25 @@
     "sourceUrl": "https://commons.wikimedia.org/wiki/File:Tropaia.jpg",
     "caption": "Άποψη των Τροπαίων Αρκαδίας.",
     "credit": "Χρύσα Σωφρονά (Goutara77)",
-    "license": "Χρήση με αναφορά δημιουργού"
+    "license": "Χρήση με αναφορά δημιουργού",
+    "gallery": [
+      {
+        "src": "https://thumb.wikimedia.org/wikipedia/commons/thumb/c/c9/Cultural_center%2C_Tropea%2C_Greece.jpg/960px-Cultural_center%2C_Tropea%2C_Greece.jpg",
+        "sourceUrl": "https://commons.wikimedia.org/wiki/File:Cultural_center%2C_Tropea%2C_Greece.jpg",
+        "caption": "Το πολιτιστικό κέντρο στα Τρόπαια Αρκαδίας.",
+        "credit": "Wtraveller",
+        "license": "CC BY-SA 4.0",
+        "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0/"
+      },
+      {
+        "src": "https://thumb.wikimedia.org/wikipedia/commons/thumb/e/ec/St_George%2C_Tropea%2C_Greece.jpg/500px-St_George%2C_Tropea%2C_Greece.jpg",
+        "sourceUrl": "https://commons.wikimedia.org/wiki/File:St_George%2C_Tropea%2C_Greece.jpg",
+        "caption": "Ο ναός του Αγίου Γεωργίου στα Τρόπαια.",
+        "credit": "Wtraveller",
+        "license": "CC BY-SA 4.0",
+        "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0/"
+      }
+    ]
   },
   {
     "articles": [
@@ -277,6 +295,50 @@
     "sourceUrl": "https://commons.wikimedia.org/wiki/File:%CE%A0%CF%85%CF%81%CE%B3%CF%8C%CF%83%CF%80%CE%B9%CF%84%CE%BF_%CF%83%CF%84%CE%BF_%CE%92%CE%B1%CE%BB%CF%84%CE%B5%CF%83%CE%B9%CE%BD%CE%AF%CE%BA%CE%BF_2673.jpg",
     "caption": "Πυργόσπιτο στο Βαλτεσινίκο Αρκαδίας.",
     "credit": "C messier",
+    "license": "CC BY-SA 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0/"
+  },
+  {
+    "articles": [
+      "mimis-fotopoulos-zatouna"
+    ],
+    "src": "https://www.searchculture.gr/aggregator/thumbnails/edm-record/ELIA/000100-22_429409",
+    "sourceUrl": "https://www.searchculture.gr/aggregator/edm/ELIA/000100-22_429409",
+    "caption": "Ο Μίμης Φωτόπουλος στην Αθήνα, γύρω στο 1965.",
+    "credit": "Βασίλης Καραμανώλης / Φωτογραφική Υπηρεσία Μεσημβρινής · ΕΛΙΑ–ΜΙΕΤ, μέσω SearchCulture.gr",
+    "license": "CC BY 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by/4.0/"
+  },
+  {
+    "articles": [
+      "vyziki-chorio"
+    ],
+    "src": "https://thumb.wikimedia.org/wikipedia/commons/thumb/7/76/Vyziki_village%2C_Greece_-_panoramio.jpg/960px-Vyziki_village%2C_Greece_-_panoramio.jpg",
+    "sourceUrl": "https://commons.wikimedia.org/wiki/File:Vyziki_village%2C_Greece_-_panoramio.jpg",
+    "caption": "Γενική άποψη του Βυζικίου Αρκαδίας.",
+    "credit": "G Da",
+    "license": "CC BY-SA 3.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0/"
+  },
+  {
+    "articles": [
+      "magouliana-chorio"
+    ],
+    "src": "https://thumb.wikimedia.org/wikipedia/commons/thumb/8/89/Magouliana_overview.jpg/960px-Magouliana_overview.jpg",
+    "sourceUrl": "https://commons.wikimedia.org/wiki/File:Magouliana_overview.jpg",
+    "caption": "Πανοραμική άποψη των Μαγουλιάνων από τον δρόμο προς το Βαλτεσινίκο.",
+    "credit": "FilipposTrains",
+    "license": "CC BY-SA 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0/"
+  },
+  {
+    "articles": [
+      "lefkochori-chorio"
+    ],
+    "src": "https://thumb.wikimedia.org/wikipedia/commons/thumb/f/fa/%CE%9B%CE%B5%CF%85%CE%BA%CE%BF%CF%87%CF%8E%CF%81%CE%B9_%CE%91%CF%81%CE%BA%CE%B1%CE%B4%CE%AF%CE%B1%CF%82_%28%CF%80%CE%B1%CE%BD%CE%BF%CF%81%CE%B1%CE%BC%CE%B9%CE%BA%CE%AE_%CE%AC%CF%80%CE%BF%CF%88%CE%B7%29.jpg/960px-%CE%9B%CE%B5%CF%85%CE%BA%CE%BF%CF%87%CF%8E%CF%81%CE%B9_%CE%91%CF%81%CE%BA%CE%B1%CE%B4%CE%AF%CE%B1%CF%82_%28%CF%80%CE%B1%CE%BD%CE%BF%CF%81%CE%B1%CE%BC%CE%B9%CE%BA%CE%AE_%CE%AC%CF%80%CE%BF%CF%88%CE%B7%29.jpg",
+    "sourceUrl": "https://commons.wikimedia.org/wiki/File:%CE%9B%CE%B5%CF%85%CE%BA%CE%BF%CF%87%CF%8E%CF%81%CE%B9_%CE%91%CF%81%CE%BA%CE%B1%CE%B4%CE%AF%CE%B1%CF%82_%28%CF%80%CE%B1%CE%BD%CE%BF%CF%81%CE%B1%CE%BC%CE%B9%CE%BA%CE%AE_%CE%AC%CF%80%CE%BF%CF%88%CE%B7%29.jpg",
+    "caption": "Πανοραμική άποψη του Λευκοχωρίου Αρκαδίας.",
+    "credit": "Glorious 93",
     "license": "CC BY-SA 4.0",
     "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0/"
   }

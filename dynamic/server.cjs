@@ -86,7 +86,7 @@ function fail(status, message) {
   throw Object.assign(new Error(message), { status });
 }
 
-const contentSecurityPolicy = "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' https://upload.wikimedia.org https://thumb.wikimedia.org https://i.ytimg.com; frame-src https://www.youtube-nocookie.com https://www.openstreetmap.org; object-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'";
+const contentSecurityPolicy = "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' https://upload.wikimedia.org https://thumb.wikimedia.org https://i.ytimg.com https://www.searchculture.gr/aggregator/thumbnails/edm-record/; frame-src https://www.youtube-nocookie.com https://www.openstreetmap.org; object-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'";
 
 function send(res, status, type, body, extra = {}) {
   const pending = pendingResponses.get(res);

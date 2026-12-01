@@ -20,6 +20,7 @@ const researchSeries = [
   ['gortynia-personalities-series', require('./gortynia-personalities-series.json')],
   ['gortynia-monasteries-schools-series', require('./gortynia-monasteries-schools-series.json')],
   ['gortynia-villages-guide', require('./gortynia-villages-guide.json')],
+  ['gortynia-villages-second-series', require('./gortynia-villages-second-series.json')],
 ];
 
 function openStore(path) {

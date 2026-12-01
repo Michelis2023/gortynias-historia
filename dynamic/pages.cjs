@@ -246,6 +246,7 @@ function editorialFigure(post) {
 
 function article(post, oldHtml, related, origin, preview = false) {
   const url = encodeURIComponent(origin + '/posts/' + post.slug);
+  const gallery = post.gallery?.length ? post.gallery : editorialImages.get(post.slug)?.gallery;
   const sources = [post.source, ...(post.sources || [])].filter(Boolean).map(sourceReference).filter(source => source.url);
   const media = new Map((post.media || []).map(file => [file.id, file]));
   const inlineMedia = new Set();
@@ -271,10 +272,11 @@ function article(post, oldHtml, related, origin, preview = false) {
     (oldHtml ? '<div class="legacy">' + oldHtml +
       '<p class="note">Άδεια αρχειακού υλικού <a href="https://creativecommons.org/licenses/by-nc/4.0/">CC BY-NC 4.0</a></p></div>' : '') +
     (post.youtube ? youtubePlayer(post.youtube) : '') +
-    (post.gallery?.length ? '<div class="archive-gallery">' + post.gallery.map(item => {
+    (gallery?.length ? '<div class="archive-gallery">' + gallery.map(item => {
       return '<figure><img loading="lazy" decoding="async" referrerpolicy="no-referrer" src="' + escape(item.src) +
         '" alt="' + escape(item.caption) + '"><figcaption>' + escape(item.caption) +
-        (item.sourceUrl ? '<br><a href="' + escape(item.sourceUrl) + '">' + escape(item.credit) + '</a>' : '') + '</figcaption></figure>';
+        (item.sourceUrl ? '<br><a href="' + escape(item.sourceUrl) + '">' + escape(item.credit) + '</a>' : '') +
+        (item.licenseUrl ? ' · <a href="' + escape(item.licenseUrl) + '">' + escape(item.license) + '</a>' : '') + '</figcaption></figure>';
     }).join('') + '</div>' : '') +
     (post.media || []).filter(file => !inlineMedia.has(file.id)).map(mediaFigure).join('') +
     (sources.length ? '<h2>Πηγές</h2><ol>' + sources.map(({ url, label }, index) =>

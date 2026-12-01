@@ -150,7 +150,7 @@ test('public archive and end-to-end editorial workflow', { timeout:15000 }, asyn
   for (const key of ['memories','literature','photos','testimonies','map']) {
     assert.match(await (await get('/section/' + key)).text(), /<a href="\/posts\//);
   }
-  for (const { slug, sources } of [...require('./gortynia-research-fifth-series.json'), ...require('./gortynia-research-sixth-series.json'), ...require('./kolokotronis-profile.json'), ...require('./gortynia-personalities-series.json'), ...require('./gortynia-monasteries-schools-series.json'), ...require('./gortynia-villages-guide.json')]) {
+  for (const { slug, sources } of [...require('./gortynia-research-fifth-series.json'), ...require('./gortynia-research-sixth-series.json'), ...require('./kolokotronis-profile.json'), ...require('./gortynia-personalities-series.json'), ...require('./gortynia-monasteries-schools-series.json'), ...require('./gortynia-villages-guide.json'), ...require('./gortynia-villages-second-series.json')]) {
     const article = await get('/posts/' + slug);
     assert.equal(article.status, 200, slug);
     const content = await article.text();
@@ -161,12 +161,14 @@ test('public archive and end-to-end editorial workflow', { timeout:15000 }, asyn
   assert.equal([...photoGuide.matchAll(/<figcaption>/g)].length, 8);
   assert.match(await (await get('/section/photos')).text(), /fotothiki-choria-gortynias/);
   const villageSection = await (await get('/section/villages')).text();
-  const villageSlugs = require('./gortynia-villages-guide.json').filter(({ category }) => category === 'villages').map(({ slug }) => slug);
+  const villageProfiles = [...require('./gortynia-villages-guide.json'), ...require('./gortynia-villages-second-series.json')]
+    .filter(({ category }) => category === 'villages');
+  const villageSlugs = villageProfiles.map(({ slug }) => slug);
   for (const slug of villageSlugs) assert.ok(villageSection.includes('/posts/' + slug), slug);
   assert.match(villageSection, /class="post-preview" href="\/posts\/karytaina-chorio"/);
   assert.ok(villageSection.indexOf('/posts/vytina-chorio') < villageSection.indexOf('/posts/dimitsana-chorio'));
   assert.ok(villageSection.indexOf('/posts/tropaia-chorio') < villageSection.indexOf('/posts/choria'));
-  for (const { body } of require('./gortynia-villages-guide.json')) {
+  for (const { body } of villageProfiles) {
     for (const [, path] of body.matchAll(/\]\((\/posts\/[^)]+)\)/g)) assert.equal((await get(path)).status, 200, path);
   }
   const filtered = await (await get('/search?category=history&q=' + encodeURIComponent('Λούσιος'))).text();
@@ -180,7 +182,10 @@ test('public archive and end-to-end editorial workflow', { timeout:15000 }, asyn
   assert.match(monasteries, /href="\/posts\/loysios-askitaria-gortynias"/);
   const peopleSection = await (await get('/section/people')).text();
   assert.match(peopleSection, /class="post-preview portrait-preview" href="\/posts\/giorgos-vasileiou-vytina"/);
-  for (const { articles, src, sourceUrl, credit } of require('./editorial-images.json')) {
+  const fotopoulos = await get('/posts/mimis-fotopoulos-zatouna');
+  assert.match(fotopoulos.headers.get('content-security-policy'), /img-src [^;]*https:\/\/www\.searchculture\.gr\/aggregator\/thumbnails\/edm-record\//);
+  assert.match(peopleSection, /class="post-preview portrait-preview" href="\/posts\/mimis-fotopoulos-zatouna"/);
+  for (const { articles, src, sourceUrl, credit, gallery = [] } of require('./editorial-images.json')) {
     for (const slug of articles) {
       const response = await get('/posts/' + slug);
       assert.equal(response.status, 200, slug);
@@ -189,6 +194,11 @@ test('public archive and end-to-end editorial workflow', { timeout:15000 }, asyn
       assert.ok(html.includes('href="' + sourceUrl + '">'), slug);
       assert.ok(html.includes(credit), slug);
       assert.ok(html.includes('property="og:image" content="' + src + '"'), slug);
+      for (const item of gallery) {
+        assert.ok(html.includes('src="' + item.src + '"'), slug);
+        assert.ok(html.includes('href="' + item.sourceUrl + '">'), slug);
+        assert.ok(html.includes('href="' + item.licenseUrl + '">' + item.license), slug);
+      }
     }
   }
   assert.match(peopleSection, /michalis-mouroutsos-lagkadia/);

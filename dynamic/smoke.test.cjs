@@ -262,7 +262,7 @@ test('public archive and end-to-end editorial workflow', { timeout:15000 }, asyn
   assert.equal(manifest.id, '/');
   assert.equal(manifest.short_name, 'Ιστορία Γορτυνίας');
   assert.match(home, /name="apple-mobile-web-app-title" content="Ιστορία Γορτυνίας"/);
-  assert.match(home, /rel="apple-touch-icon" sizes="180x180" href="\/icons\/history-180\.png"/);
+  assert.match(home, /rel="apple-touch-icon" sizes="180x180" href="\/icons\/history-180\.png\?v=2"/);
   const appleIcon = await get('/icons/history-180.png');
   assert.equal(appleIcon.headers.get('content-type'), 'image/png');
   const appleBytes = Buffer.from(await appleIcon.arrayBuffer());
@@ -270,7 +270,7 @@ test('public archive and end-to-end editorial workflow', { timeout:15000 }, asyn
   assert.equal(appleBytes.readUInt32BE(20), 180);
   for (const [i,size] of [192,512].entries()) {
     assert.equal(manifest.icons[i].sizes, size + 'x' + size);
-    assert.equal(manifest.icons[i].src, '/icons/history-' + size + '.png');
+    assert.equal(manifest.icons[i].src, '/icons/history-' + size + '.png?v=2');
     assert.equal(manifest.icons[i].purpose, 'any maskable');
     const icon = await get(manifest.icons[i].src);
     assert.equal(icon.headers.get('content-type'),'image/png');

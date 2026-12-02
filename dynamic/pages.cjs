@@ -101,8 +101,8 @@ function layout(content, { origin, path = '/', heading = '', description = subti
   const structured = schema ? '<script type="application/ld+json">' + JSON.stringify(schema).replace(/</g, '\\u003c') + '</script>' : '';
   return '<!doctype html><html lang="el"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">' +
     '<title>' + escape(pageTitle) + '</title>' + tags + structured +
-    '<link rel="stylesheet" href="/site.css"><link rel="manifest" href="/manifest.webmanifest"><link rel="icon" type="image/png" href="/icons/history-192.png">' +
-    '<link rel="apple-touch-icon" sizes="180x180" href="/icons/history-180.png"><meta name="apple-mobile-web-app-title" content="' + escape(installName) + '">' +
+    '<link rel="stylesheet" href="/site.css"><link rel="manifest" href="/manifest.webmanifest"><link rel="icon" type="image/png" href="/icons/history-192.png?v=2">' +
+    '<link rel="apple-touch-icon" sizes="180x180" href="/icons/history-180.png?v=2"><meta name="apple-mobile-web-app-title" content="' + escape(installName) + '">' +
     '<meta name="theme-color" content="#17372d">' +
     '<link rel="alternate" type="application/rss+xml" href="/rss.xml"><script src="/site.js" defer></script></head><body>' +
     '<a class="skip" href="#main">Μετάβαση στο περιεχόμενο</a><header class="top"><div class="wrap bar"><a class="brand" href="/"><img src="/icons/192.png?v=2" width="46" height="46" alt=""><span>Γορτυνία<small>Gortynias Historia</small></span></a>' +

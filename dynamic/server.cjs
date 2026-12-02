@@ -659,7 +659,7 @@ async function route(req, res, upload) {
   if (path === '/manifest.webmanifest') return send(res, 200, 'application/manifest+json', JSON.stringify({
     id:'/', name:p.title, short_name:p.installName, lang:'el', start_url:'/', scope:'/', display:'standalone',
     description:p.subtitle, background_color:'#f5f1e7', theme_color:'#17372d',
-    icons:[192,512].map(size => ({ src:'/icons/history-' + size + '.png', sizes:size + 'x' + size, type:'image/png', purpose:'any maskable' })),
+    icons:[192,512].map(size => ({ src:'/icons/history-' + size + '.png?v=2', sizes:size + 'x' + size, type:'image/png', purpose:'any maskable' })),
   }));
   const posts = store.list().filter(visible).sort((a,b) => b.publishAt.localeCompare(a.publishAt)).map(withTeaser);
   const social = path.match(/^\/social\/([a-z0-9-]{1,80})\.png$/)?.[1];

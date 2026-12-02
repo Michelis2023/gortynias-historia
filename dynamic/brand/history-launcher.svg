@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512">
+  <rect width="512" height="512" fill="#652921"/>
+  <path fill="#fbe8bf" fill-rule="evenodd" d="M96 289h320v-16h-11v-54c-48-7-100-14-149-48-49 34-101 41-149 48v54H96zm33-16v-25a23 23 0 0 1 46 0v25zm76 0v-24a51 51 0 0 1 102 0v24zm132 0v-25a23 23 0 0 1 46 0v25z"/>
+  <path d="M224 221q32-20 64 0m-152 19 24-7m192 0 24 7" fill="none" stroke="#652921" stroke-width="5" stroke-linecap="round"/>
+  <text x="256" y="366" text-anchor="middle" fill="#fbe8bf" font-family="DejaVu Sans" font-size="57" font-weight="700">ΙΣΤΟΡΙΑ</text>
+</svg>

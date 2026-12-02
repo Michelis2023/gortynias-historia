@@ -578,6 +578,9 @@ const assets = {
   '/icon.svg': ['icon.svg', 'image/svg+xml'],
   '/icons/192.png': ['brand/icon-192.png', 'image/png'],
   '/icons/512.png': ['brand/icon-512.png', 'image/png'],
+  '/icons/history-180.png': ['brand/history-180.png', 'image/png'],
+  '/icons/history-192.png': ['brand/history-192.png', 'image/png'],
+  '/icons/history-512.png': ['brand/history-512.png', 'image/png'],
   '/images/gortynia-share.png': ['brand/social.png', 'image/png'],
   '/offline.html': ['offline.html', 'text/html; charset=utf-8'],
 };
@@ -654,8 +657,9 @@ async function route(req, res, upload) {
   if (Object.hasOwn(assets, path)) return serveAsset(req, res, path);
   if (path === '/images/og-image.png') return send(res, 200, 'image/png', readFileSync(join(__dirname, '..', 'images', 'og-image.png')));
   if (path === '/manifest.webmanifest') return send(res, 200, 'application/manifest+json', JSON.stringify({
-    id:'/', name:p.title, short_name:'Γορτυνία', lang:'el', start_url:'/', scope:'/', display:'standalone',
-    description:p.subtitle, background_color:'#f5f1e7', theme_color:'#17372d', icons:[192,512].map(size => ({ src:'/icons/' + size + '.png?v=2', sizes:size + 'x' + size, type:'image/png', purpose:'any' })),
+    id:'/', name:p.title, short_name:p.installName, lang:'el', start_url:'/', scope:'/', display:'standalone',
+    description:p.subtitle, background_color:'#f5f1e7', theme_color:'#17372d',
+    icons:[192,512].map(size => ({ src:'/icons/history-' + size + '.png', sizes:size + 'x' + size, type:'image/png', purpose:'any maskable' })),
   }));
   const posts = store.list().filter(visible).sort((a,b) => b.publishAt.localeCompare(a.publishAt)).map(withTeaser);
   const social = path.match(/^\/social\/([a-z0-9-]{1,80})\.png$/)?.[1];

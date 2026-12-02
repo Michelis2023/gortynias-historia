@@ -5,6 +5,7 @@ const editorialImages = new Map(require('./editorial-images.json').flatMap(({ ar
   articles.map(slug => [slug, image])
 ));
 const title = 'Γορτυνία – Ιστορία, Μνήμη & Πολιτισμός';
+const installName = 'Ιστορία Γορτυνίας';
 const projectCreator = 'Μιχαήλ Σωτηρίου Μιχαλακόπουλος';
 const welcomeSlug = 'kalos-irthate-sti-gortynia';
 const brandShare = '/images/gortynia-share.png';
@@ -100,7 +101,9 @@ function layout(content, { origin, path = '/', heading = '', description = subti
   const structured = schema ? '<script type="application/ld+json">' + JSON.stringify(schema).replace(/</g, '\\u003c') + '</script>' : '';
   return '<!doctype html><html lang="el"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">' +
     '<title>' + escape(pageTitle) + '</title>' + tags + structured +
-    '<link rel="stylesheet" href="/site.css"><link rel="manifest" href="/manifest.webmanifest"><link rel="icon" type="image/png" href="/icons/192.png?v=2"><link rel="apple-touch-icon" href="/icons/192.png?v=2"><meta name="theme-color" content="#17372d">' +
+    '<link rel="stylesheet" href="/site.css"><link rel="manifest" href="/manifest.webmanifest"><link rel="icon" type="image/png" href="/icons/history-192.png">' +
+    '<link rel="apple-touch-icon" sizes="180x180" href="/icons/history-180.png"><meta name="apple-mobile-web-app-title" content="' + escape(installName) + '">' +
+    '<meta name="theme-color" content="#17372d">' +
     '<link rel="alternate" type="application/rss+xml" href="/rss.xml"><script src="/site.js" defer></script></head><body>' +
     '<a class="skip" href="#main">Μετάβαση στο περιεχόμενο</a><header class="top"><div class="wrap bar"><a class="brand" href="/"><img src="/icons/192.png?v=2" width="46" height="46" alt=""><span>Γορτυνία<small>Gortynias Historia</small></span></a>' +
     '<nav aria-label="Κεντρική πλοήγηση"><details class="section-menu"><summary>Ενότητες</summary>' +
@@ -412,5 +415,5 @@ function edit(post, revisions, draftsOnly, uploadLimits, saved = false) {
       '<input type="hidden" name="version" value="' + post.version + '"><button>Μεταφορά στον κάδο</button></form></details>' : '') + '</div>';
 }
 
-module.exports = { title, subtitle, projectCreator, welcomeSlug, historicalMap, escape, link, sourceReference, layout, cards, home, article, previewImage, hasPreviewMedia, previewCard, field, area, sectionFilter, uploadForm, edit };
+module.exports = { title, installName, subtitle, projectCreator, welcomeSlug, historicalMap, escape, link, sourceReference, layout, cards, home, article, previewImage, hasPreviewMedia, previewCard, field, area, sectionFilter, uploadForm, edit };
 

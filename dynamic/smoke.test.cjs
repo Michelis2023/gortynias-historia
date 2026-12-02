@@ -225,15 +225,32 @@ test('public archive and end-to-end editorial workflow', { timeout:15000 }, asyn
   const fotopoulos = await get('/posts/mimis-fotopoulos-zatouna');
   assert.match(fotopoulos.headers.get('content-security-policy'), /img-src [^;]*https:\/\/www\.searchculture\.gr\/aggregator\/thumbnails\/edm-record\//);
   assert.match(peopleSection, /class="post-preview portrait-preview" href="\/posts\/mimis-fotopoulos-zatouna"/);
-  for (const { articles, src, sourceUrl, credit, gallery = [] } of require('./editorial-images.json')) {
+  for (const story of require('./gortynia-stories-and-roads.json')) {
+    const path = '/posts/' + story.slug;
+    const section = await (await get('/section/' + story.category)).text();
+    assert.ok(section.includes('href="' + path + '"'), story.slug);
+    const response = await get(path);
+    assert.equal(response.status, 200);
+    const html = await response.text();
+    for (const source of story.sources) assert.ok(html.includes('href="' + source.split(' | ')[0] + '"'));
+    assert.ok(html.includes(story.author));
+  }
+  const editorialImages = [...require('./editorial-images.json'), ...require('./story-cover-images.json')];
+  for (const { articles, src, sourceUrl, credit, gallery = [] } of editorialImages) {
     for (const slug of articles) {
       const response = await get('/posts/' + slug);
       assert.equal(response.status, 200, slug);
       const html = await response.text();
-      assert.ok(html.includes('src="' + src + '"'), slug);
+      const coverAt = html.indexOf('src="' + src + '"');
+      assert.ok(coverAt >= 0 && coverAt < html.indexOf('<h1>'), slug);
       assert.ok(html.includes('href="' + sourceUrl + '">'), slug);
       assert.ok(html.includes(credit), slug);
       assert.ok(html.includes('property="og:image" content="' + new URL(src, publicOrigin).href + '"'), slug);
+      for (const path of [src, ...gallery.map(item => item.src)].filter(path => path.startsWith('/images/'))) {
+        const image = await get(path);
+        assert.equal(image.status, 200, path);
+        assert.equal(image.headers.get('content-type'), 'image/webp');
+      }
       for (const item of gallery) {
         assert.ok(html.includes('src="' + item.src + '"'), slug);
         assert.ok(html.includes('href="' + item.sourceUrl + '">'), slug);

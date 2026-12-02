@@ -586,6 +586,12 @@ const assets = {
   '/images/argyraina-grapevines.webp': ['brand/argyraina-grapevines.webp', 'image/webp'],
   '/offline.html': ['offline.html', 'text/html; charset=utf-8'],
 };
+for (const image of require('./story-cover-images.json')) {
+  for (const { src } of [image, ...(image.gallery || [])]) {
+    const file = src.match(/^\/images\/story-covers\/([a-z0-9-]+\.webp)$/)?.[1];
+    if (file) assets[src] = ['brand/story-covers/' + file, 'image/webp'];
+  }
+}
 const assetCache = new Map();
 
 function serveAsset(req, res, path) {

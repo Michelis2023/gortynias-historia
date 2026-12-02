@@ -103,7 +103,7 @@ footer { background:var(--green); color:#fff8eb; }
 .reading { max-width:58rem; overflow-wrap:anywhere; }
 .reading p,.legacy li { max-width:75ch; }
 .note { border-inline-start:3px solid var(--accent); background:var(--panel); padding:.75rem 1rem; }
-.cover { display:block; width:100%; }
+.cover { display:block; width:100%; max-height:34rem; object-fit:contain; margin-block:1.55rem 2rem; background:var(--panel); }
 .legacy { overflow-x:auto; padding-bottom:.3rem; }
 .legacy table { border-collapse:collapse; margin:1.2rem 0; }
 .legacy th,.legacy td { border:1px solid var(--edge); padding:.45rem .65rem; }

@@ -1,7 +1,10 @@
 'use strict';
 
 const { sections, sectionGroups, kinds } = require('./catalog.cjs');
-const editorialImages = new Map(require('./editorial-images.json').flatMap(({ articles, ...image }) =>
+const editorialImages = new Map([
+  ...require('./editorial-images.json'),
+  ...require('./story-cover-images.json'),
+].flatMap(({ articles, ...image }) =>
   articles.map(slug => [slug, image])
 ));
 const title = 'Γορτυνία – Ιστορία, Μνήμη & Πολιτισμός';
@@ -298,15 +301,15 @@ function article(post, oldHtml, related, origin, preview = false) {
     inlineMedia.add(id);
     return mediaFigure(file);
   });
+  const cover = post.cover ? '<img class="cover" src="/media/' + post.cover + '" alt="' + escape(post.coverAlt) + '">' : editorialFigure(post);
   return '<article class="wrap reading"><p class="eyebrow"><a href="/section/' + post.category + '">' + escape(sections[post.category]) +
-    '</a> · ' + kinds[post.kind] + '</p><h1>' + escape(post.title) + '</h1>' + opinionLabel(post) +
+    '</a> · ' + kinds[post.kind] + '</p>' + cover + '<h1>' + escape(post.title) + '</h1>' + opinionLabel(post) +
     (post.subtitle ? '<p class="article-subtitle">' + escape(post.subtitle) + '</p>' : '') +
-    (post.author ? '<p class="byline">Γράφει ο ' + escape(post.author) + '</p>' : '') +
+    (post.author ? '<p class="byline">' + (post.author === 'Κοινότητα Σταυροδρομίου' ? 'Συντάκτης ' : 'Γράφει ο ') + escape(post.author) + '</p>' : '') +
     (post.summary ? '<p class="intro">'  + escape(post.summary) + '</p>' : '') +
     (preview ? '<p class="note">Ιδιωτική προεπισκόπηση</p>' : '') +
     (post.legacy ? '<p class="note">Αρχειακό κείμενο. Η τεκμηρίωση των επιμέρους ισχυρισμών βρίσκεται σε εξέλιξη.</p>' : '') +
-    (post.cover ? '<img class="cover" src="/media/' + post.cover + '" alt="' + escape(post.coverAlt) + '">' : '') +
-    editorialFigure(post) + body + editorialDiagram(post, sources) +
+    body + editorialDiagram(post, sources) +
     (oldHtml ? '<div class="legacy">' + oldHtml +
       '<p class="note">Άδεια αρχειακού υλικού <a href="https://creativecommons.org/licenses/by-nc/4.0/">CC BY-NC 4.0</a></p></div>' : '') +
     (post.youtube ? youtubePlayer(post.youtube) : '') +

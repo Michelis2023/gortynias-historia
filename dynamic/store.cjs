@@ -23,6 +23,7 @@ const researchSeries = [
   ['gortynia-villages-second-series', require('./gortynia-villages-second-series.json')],
   ['gortynia-dodekaimero-essay', require('./dodekaimero-essay.json')],
   ['gortynia-greek-stories', require('./gortynia-greek-stories.json')],
+  ['gortynia-stories-and-roads', require('./gortynia-stories-and-roads.json')],
   ['gortynia-personalities-second-series', require('./gortynia-personalities-second-series.json')],
 ];
 

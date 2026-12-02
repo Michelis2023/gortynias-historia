@@ -5,6 +5,13 @@ const { mkdirSync, readFileSync } = require('node:fs');
 const { dirname, join } = require('node:path');
 const { legacy } = require('./catalog.cjs');
 const essays = require('./gortynia-essays.json');
+const launchArticles = require('./gortynia-launch-articles.json');
+const duplicateLaunchSources = new Map([
+  ['o-syllogos-poy-pethane-siopila', 'https://greek-stories-1.onrender.com/stories/o-syllogos-poy-pethane-siopila'],
+  ['den-eichan-diavasei-marx', 'https://greek-stories-1.onrender.com/stories/den-eichan-diavasei-marx'],
+  ['o-trygos-kai-to-potiri-poy-thymatai', 'https://www.pemptousia.gr/2026/10/o-trygos-kai-to-potiri-pou-thymatai/'],
+]);
+const launchSourceUrls = new Map(launchArticles.map(({ slug, sources }) => [slug, sources[0].split(' | ', 1)[0]]));
 const essaySourceUrls = new Map(essays.map(({ slug }) => [
   slug, 'https://github.com/Michelis2023/meletemata-istoria-politismos/blob/main/' + slug + '.html',
 ]));
@@ -25,7 +32,7 @@ const researchSeries = [
   ['gortynia-greek-stories', require('./gortynia-greek-stories.json')],
   ['gortynia-stories-and-roads', require('./gortynia-stories-and-roads.json')],
   ['gortynia-lagkadia-bypass-articles', require('./lagkadia-bypass-articles.json')],
-  ['gortynia-launch-articles', require('./gortynia-launch-articles.json')],
+  ['gortynia-launch-articles', launchArticles],
   ['gortynia-personalities-second-series', require('./gortynia-personalities-second-series.json')],
 ];
 
@@ -64,6 +71,10 @@ function openStore(path) {
     const originalEssay = essaySourceUrls.get(slug);
     if (originalEssay && data.sources) {
       data.sources = data.sources.filter(source => source.split(' | ', 1)[0].trim() !== originalEssay);
+    }
+    const duplicate = duplicateLaunchSources.get(slug);
+    if (duplicate && data.sources?.some(source => source.split(' | ', 1)[0] === launchSourceUrls.get(slug))) {
+      data.sources = data.sources.filter(source => source.split(' | ', 1)[0] !== duplicate);
     }
     return data;
   }

@@ -112,7 +112,7 @@ function layout(content, { origin, path = '/', heading = '', description = subti
     '<nav aria-label="Κεντρική πλοήγηση"><details class="section-menu"><summary>Ενότητες</summary>' +
     '<div id="site-sections">' + sectionDirectory(path) + '</div></details><a class="header-search" href="/search">Αναζήτηση</a></nav>' +
     '<button type="button" data-theme aria-label="Εναλλαγή φωτεινής και σκοτεινής εμφάνισης">◐</button></div></header>' +
-    '<main id="main">' + content + '</main><footer><div class="wrap bar"><span>Έμπνευση και δημιουργία <strong>' + escape(projectCreator) + '</strong></span><a href="/#newsletter">Ενημέρωση με email</a><a href="/rss.xml">RSS</a><a href="/privacy">Ιδιωτικότητα</a><a href="/submit">Στείλτε υλικό</a><a href="/admin">Διαχείριση</a></div></footer></body></html>';
+    '<main id="main">' + content + '</main><footer><div class="wrap bar"><span>Έμπνευση και δημιουργία <strong>' + escape(projectCreator) + '</strong></span><a href="/#newsletter">Ενημέρωση με email</a><a href="/rss.xml">RSS</a><a href="https://michalakopoulosmichael.substack.com/">Επιστροφές στο Substack</a><a href="/privacy">Ιδιωτικότητα</a><a href="/submit">Στείλτε υλικό</a><a href="/admin">Διαχείριση</a></div></footer></body></html>';
 }
 
 function editorialImage(post) {

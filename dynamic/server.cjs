@@ -80,6 +80,15 @@ const hash = value => createHash('sha256').update(value).digest('hex');
 const visible = post => post?.status === 'published' && Date.parse(post.publishAt) <= Date.now();
 const same = (first, second) => timingSafeEqual(Buffer.from(hash(first)), Buffer.from(hash(second)));
 const setting = key => db.prepare('SELECT value FROM settings WHERE key=?').get(key)?.value || '';
+const defaultFeatured = [
+  'to-tsampi-tis-argyrainas',
+  'theodoros-kolokotronis-limpovisi',
+  'tripoli-pyrgos-o-dromos-poy-kleinei-kai-i-orimansi-poy-den-orimazei-pote',
+];
+function featuredSlugs() {
+  const saved = setting('featured');
+  return saved ? saved.split(',') : defaultFeatured;
+}
 const form = (action, fields, label) => '<form class="form" method="post" action="' + action + '">' + fields + '<button>' + label + '</button></form>';
 
 function fail(status, message) {
@@ -391,13 +400,17 @@ async function admin(req, res, path, method, upload) {
           '</li>').join('') + '</ul></details></section>');
     if (!owner) return html(res, '<div class="wrap page"><h1>Διαχείριση δημοσιεύσεων</h1><p>' + roles[role] + '</p>' + quick +
       library + form('/admin/logout','', 'Αποσύνδεση') + '</div>', meta);
+    const featuredOptions = { '':'Χωρίς επιλογή', ...Object.fromEntries(posts.filter(visible)
+      .sort((a,b) => a.title.localeCompare(b.title, 'el')).map(post => [post.slug, post.title])) };
+    const featuredFields = featuredSlugs().map((slug, index) =>
+      p.select('Επιλεγμένη δημοσίευση ' + (index + 1), 'featured' + index, featuredOptions, slug)).join('');
     const submissions = db.prepare('SELECT * FROM submissions').all();
     const rankings = db.prepare("SELECT slug,SUM(total) AS total FROM views WHERE day >= date('now','-30 days') GROUP BY slug ORDER BY total DESC LIMIT 10").all();
     return html(res, '<div class="wrap page"><h1>Διαχείριση αρχείου</h1>' + quick + '<div class="toolbar"><a class="button" href="/admin/team">Συνεργάτες</a>' +
       '<a class="button" href="/admin/backup">Λήψη αντιγράφου βάσης</a>' +
       (copies ? '<a class="button" href="/admin/snapshots">Αποθηκευμένα αντίγραφα</a>' : '') +
       form('/admin/logout', '', 'Αποσύνδεση') + '</div>' + library +
-      '<h2>Αρχική σελίδα</h2>' + form('/admin/settings', p.area('Εισαγωγή', 'intro', setting('intro'), 'maxlength="1200"') + p.field('Εναλλακτικός σύνδεσμος εγγραφής στο δελτίο', 'newsletter', setting('newsletter'), 'url'), 'Αποθήκευση αρχικής') +
+      '<h2>Αρχική σελίδα</h2>' + form('/admin/settings', p.area('Εισαγωγή', 'intro', setting('intro'), 'maxlength="1200"') + p.field('Εναλλακτικός σύνδεσμος εγγραφής στο δελτίο', 'newsletter', setting('newsletter'), 'url') + featuredFields, 'Αποθήκευση αρχικής') +
       '<h2>Κατηγορίες</h2><details><summary>Προσθήκη ή μετονομασία κατηγορίας</summary>' +
       '<ul>' + Object.entries(sections).map(([key,label]) => '<li>' + p.escape(label) + ' · <code>' + key + '</code></li>').join('') + '</ul>' +
       form('/admin/category', p.field('Αναγνωριστικό κατηγορίας', 'key', '', 'text', 'required pattern="[a-z0-9\\-]{1,40}"') +
@@ -525,7 +538,15 @@ async function admin(req, res, path, method, upload) {
   if (path === '/admin/settings') {
     const newsletter = str(data, 'newsletter', 500);
     if (newsletter && !p.link(newsletter).startsWith('https://')) fail(400, 'Ο σύνδεσμος εγγραφής πρέπει να χρησιμοποιεί HTTPS.');
-    db.prepare("INSERT INTO settings VALUES('intro',?),('newsletter',?) ON CONFLICT(key) DO UPDATE SET value=excluded.value").run(str(data, 'intro', 1200), newsletter);
+    const featured = data.has('featured0') ? defaultFeatured.map((_, index) => str(data, 'featured' + index, 100)) : featuredSlugs();
+    if (data.has('featured0')) {
+      const chosen = featured.filter(Boolean);
+      if (new Set(chosen).size !== chosen.length || chosen.some(slug => !visible(store.get(slug)))) {
+        fail(400, 'Διάλεξε διαφορετικές, δημοσιευμένες καταχωρίσεις για την αρχική σελίδα.');
+      }
+    }
+    db.prepare("INSERT INTO settings VALUES('intro',?),('newsletter',?),('featured',?) ON CONFLICT(key) DO UPDATE SET value=excluded.value")
+      .run(str(data, 'intro', 1200), newsletter, featured.join(','));
     return redirect(res, '/admin');
   }
   if (path === '/admin/submission') {
@@ -701,7 +722,8 @@ async function route(req, res, upload) {
   if (path === '/') {
     const popular = db.prepare("SELECT slug,SUM(total) AS total FROM views WHERE day >= date('now','-30 days') GROUP BY slug ORDER BY total DESC LIMIT 20").all()
       .map(row => posts.find(post => post.slug === row.slug)).filter(Boolean).slice(0,3);
-    return html(res, p.home(posts.slice(0,6), popular, setting('intro'), p.link(setting('newsletter')), posts.find(post => post.slug === p.welcomeSlug), posts.find(post => post.slug === 'gefyri-karytainas-alfeios')), { newsletterForm:true, schema:{ '@context':'https://schema.org', '@type':'WebSite', name:p.title, alternateName:'Gortynias Historia', inLanguage:'el', url:origin, creator:{ '@type':'Person', name:p.projectCreator } } });
+    const featured = featuredSlugs().map(slug => posts.find(post => post.slug === slug)).filter(Boolean);
+    return html(res, p.home(posts.slice(0,6), popular, setting('intro'), p.link(setting('newsletter')), posts.find(post => post.slug === p.welcomeSlug), posts.find(post => post.slug === 'gefyri-karytainas-alfeios'), featured), { newsletterForm:true, schema:{ '@context':'https://schema.org', '@type':'WebSite', name:p.title, alternateName:'Gortynias Historia', inLanguage:'el', url:origin, creator:{ '@type':'Person', name:p.projectCreator } } });
   }
   const category = path.match(/^\/section\/([a-z0-9-]{1,40})$/)?.[1];
   if (category && Object.hasOwn(sections, category)) {

@@ -66,8 +66,10 @@ footer { background:var(--green); color:#fff8eb; }
 .section-group ul { list-style:none; margin:0; padding:.25rem .4rem; border-top:1px solid var(--edge); }
 .section-group li a { display:flex; align-items:center; min-height:2.75rem; padding:.4rem; overflow-wrap:anywhere; }
 .section-group a[aria-current="page"] { color:var(--accent); font-weight:700; }
-.home-content > #sections { margin-top:0; }
-.home-content > #sections h2 { margin-top:0; }
+.home-content > section:first-child, .home-content > section:first-child h2 { margin-top:0; }
+#featured .grid { grid-template-columns:repeat(3,minmax(0,1fr)); }
+@media (max-width:48rem) { #featured .grid { grid-template-columns:repeat(2,minmax(0,1fr)); } }
+@media (max-width:31rem) { #featured .grid { grid-template-columns:minmax(0,1fr); } }
 .opinion-label { display:inline-block; padding:.12rem .45rem; color:var(--accent); border:1px solid var(--edge); border-radius:.2rem; font-size:.8rem; font-weight:650; }
 @media (max-width:48rem) { .section-directory { grid-template-columns:repeat(2,minmax(0,1fr)); } }
 @media (max-width:31rem) { .section-directory { grid-template-columns:1fr; } }

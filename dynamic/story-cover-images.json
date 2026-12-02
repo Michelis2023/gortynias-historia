@@ -246,5 +246,43 @@
     "caption": "Εικόνα του άρθρου για τον οδικό άξονα Τρίπολης – Πύργου.",
     "credit": "Ελληνικές Ιστορίες",
     "license": "Εικόνα της αρχικής δημοσίευσης"
+  },
+  {
+    "articles": [
+      "o-syllogos-poy-pethane-siopila"
+    ],
+    "src": "/images/story-covers/o-syllogos-poy-pethane-siopila.webp",
+    "sourceUrl": "https://greek-stories-1.onrender.com/stories/o-syllogos-poy-pethane-siopila",
+    "caption": "Εικόνα για το «Ο σύλλογος που πέθανε σιωπηλά».",
+    "credit": "Ελληνικές Ιστορίες",
+    "license": "Εικόνα της αρχικής δημοσίευσης",
+    "gallery": [
+      {
+        "src": "/images/story-covers/o-syllogos-poy-pethane-siopila-2.webp",
+        "caption": "Συμπληρωματική εικόνα της αρχικής δημοσίευσης.",
+        "sourceUrl": "https://greek-stories-1.onrender.com/stories/o-syllogos-poy-pethane-siopila",
+        "credit": "Ελληνικές Ιστορίες"
+      }
+    ]
+  },
+  {
+    "articles": [
+      "o-trygos-kai-to-potiri-poy-thymatai"
+    ],
+    "src": "/images/story-covers/o-trygos-kai-to-potiri-poy-thymatai.webp",
+    "sourceUrl": "https://greek-stories-1.onrender.com/stories/o-trygos-kai-to-potiri-poy-thymatai",
+    "caption": "Εικόνα για το «Ο τρύγος και το ποτήρι που θυμάται».",
+    "credit": "Ελληνικές Ιστορίες",
+    "license": "Εικόνα της αρχικής δημοσίευσης"
+  },
+  {
+    "articles": [
+      "den-eichan-diavasei-marx"
+    ],
+    "src": "/images/story-covers/den-eichan-diavasei-marx.webp",
+    "sourceUrl": "https://greek-stories-1.onrender.com/stories/den-eichan-diavasei-marx",
+    "caption": "Εικόνα για το «Δεν είχαν διαβάσει Μαρξ».",
+    "credit": "Ελληνικές Ιστορίες",
+    "license": "Εικόνα της αρχικής δημοσίευσης"
   }
 ]

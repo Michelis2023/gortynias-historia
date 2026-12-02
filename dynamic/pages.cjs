@@ -211,12 +211,14 @@ function newsletterSection(alternative) {
     '</div></section>';
 }
 
-function home(posts, popular, intro, newsletter, welcome, brandStory) {
+function home(posts, popular, intro, newsletter, welcome, brandStory, featured) {
   return '<section class="hero"><img fetchpriority="high" src="' + photo + '" alt="Ερείπια της αρχαίας Γόρτυνας στην Αρκαδία"><div class="wrap hero-copy">' +
     '<p class="eyebrow">Gortynias Historia</p><h1>Γορτυνία <span>Ιστορία · Μνήμη · Πολιτισμός</span></h1><p class="hero-subtitle">' + subtitle + '</p>' +
     '<p class="motto">Ένας τόπος, αιώνες ιστορίας, ανεξίτηλη μνήμη.</p><a class="button" href="#sections">Εξερευνήστε την εγκυκλοπαίδεια</a></div>' +
     '<div class="credit"><a href="' + photoSource + '">Αρχαία Γόρτυνα Αρκαδίας · C messier</a> <a href="https://creativecommons.org/licenses/by-sa/4.0/">CC BY-SA 4.0</a> · περικοπή προβολής</div></section>' +
-    '<div class="wrap page home-content"><section id="sections"><h2>Ανακαλύψτε τη Γορτυνία</h2>' + sectionDirectory() + '</section>' +
+    '<div class="wrap page home-content">' +
+    (featured.length ? '<section id="featured"><h2>Επιλεγμένες δημοσιεύσεις</h2>' + cards(featured) + '</section>' : '') +
+    '<section id="sections"><h2>Ανακαλύψτε τη Γορτυνία</h2>' + sectionDirectory() + '</section>' +
     '<section><h2>Πρόσφατες δημοσιεύσεις</h2>' + latestPosts(posts) + '</section>' +
     '<p class="intro">' + escape(intro || 'Η ιστορική Γορτυνία της Αρκαδίας πήρε το όνομά της από την αρχαία Γόρτυνα, κοντά στον Λούσιο. Το αρχείο συγκεντρώνει ιστορικά τεκμήρια, τοπικές αφηγήσεις και λογοτεχνία από την περιοχή.') + '</p><p><a href="https://5a.arch.ntua.gr/project/1193/1688">Πηγή για την ονομασία της Γορτυνίας</a></p>' +
     (welcome ? '<p class="welcome-link"><a href="/posts/' + welcomeSlug + '">' + escape(welcome.title) + '</a>' +
@@ -418,5 +420,5 @@ function edit(post, revisions, draftsOnly, uploadLimits, saved = false) {
       '<input type="hidden" name="version" value="' + post.version + '"><button>Μεταφορά στον κάδο</button></form></details>' : '') + '</div>';
 }
 
-module.exports = { title, installName, subtitle, projectCreator, welcomeSlug, historicalMap, escape, link, sourceReference, layout, cards, home, article, previewImage, hasPreviewMedia, previewCard, field, area, sectionFilter, uploadForm, edit };
+module.exports = { title, installName, subtitle, projectCreator, welcomeSlug, historicalMap, escape, link, sourceReference, layout, cards, home, article, previewImage, hasPreviewMedia, previewCard, field, area, select, sectionFilter, uploadForm, edit };
 

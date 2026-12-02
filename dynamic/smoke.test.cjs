@@ -226,7 +226,11 @@ test('public archive and end-to-end editorial workflow', { timeout:15000 }, asyn
   assert.match(fotopoulos.headers.get('content-security-policy'), /img-src [^;]*https:\/\/www\.searchculture\.gr\/aggregator\/thumbnails\/edm-record\//);
   assert.match(peopleSection, /class="post-preview portrait-preview" href="\/posts\/mimis-fotopoulos-zatouna"/);
   const withdrawnRoadPosts = new Set(['gortynia-parakampsi-lagkadia', 'tsimentostrosi-stavrodromio']);
-  const newPosts = [...require('./gortynia-stories-and-roads.json'), ...require('./lagkadia-bypass-articles.json')];
+  const newPosts = [
+    ...require('./gortynia-stories-and-roads.json'),
+    ...require('./lagkadia-bypass-articles.json'),
+    ...require('./gortynia-launch-articles.json'),
+  ];
   for (const story of newPosts) {
     const path = '/posts/' + story.slug;
     const section = await (await get('/section/' + story.category)).text();
@@ -349,6 +353,18 @@ test('public archive and end-to-end editorial workflow', { timeout:15000 }, asyn
   assert.match(remembered.headers.get('set-cookie'), /Max-Age=7776000/);
   assert.equal((await get('/admin/backup', true)).status,401);
   cookie = remembered.headers.get('set-cookie').split(';')[0];
+  const homeBefore = await (await get('/')).text();
+  const featuredBefore = homeBefore.match(/<section id="featured">[\s\S]*?<\/section>/)?.[0] || '';
+  for (const slug of ['to-tsampi-tis-argyrainas', 'theodoros-kolokotronis-limpovisi', 'tripoli-pyrgos-o-dromos-poy-kleinei-kai-i-orimansi-poy-den-orimazei-pote']) {
+    assert.ok(featuredBefore.includes('/posts/' + slug), slug);
+  }
+  assert.ok(homeBefore.indexOf('id="featured"') < homeBefore.indexOf('id="sections"'));
+  const preferences = { featured0:'o-syllogos-poy-pethane-siopila', featured1:'', featured2:'' };
+  assert.equal((await post('/admin/settings', preferences)).status,303);
+  const featuredAfter = (await (await get('/')).text()).match(/<section id="featured">[\s\S]*?<\/section>/)?.[0] || '';
+  assert.match(featuredAfter, /href="\/posts\/o-syllogos-poy-pethane-siopila"/);
+  assert.doesNotMatch(featuredAfter, /to-tsampi-tis-argyrainas/);
+  assert.equal((await post('/admin/settings', { ...preferences, featured1:preferences.featured0 })).status,400);
   const shelf = await (await get('/admin?category=people', true)).text();
   assert.match(shelf, /<option value="people" selected>/);
   assert.match(shelf, /slug=grigorios-e-mnimi-dimitsana/);

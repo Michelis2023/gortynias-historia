@@ -24,6 +24,7 @@ const researchSeries = [
   ['gortynia-dodekaimero-essay', require('./dodekaimero-essay.json')],
   ['gortynia-greek-stories', require('./gortynia-greek-stories.json')],
   ['gortynia-stories-and-roads', require('./gortynia-stories-and-roads.json')],
+  ['gortynia-lagkadia-bypass-articles', require('./lagkadia-bypass-articles.json')],
   ['gortynia-personalities-second-series', require('./gortynia-personalities-second-series.json')],
 ];
 
@@ -138,9 +139,31 @@ function openStore(path) {
     });
   }
 
+  function importResearch() {
+    researchSeries.forEach(importResearchSeries);
+    const marker = 'gortynia-lagkadia-bypass-scope';
+    const applied = db.prepare('SELECT 1 FROM settings WHERE key=?');
+    if (applied.get(marker)) return;
+    transaction(() => {
+      if (applied.get(marker)) return;
+      const update = db.prepare('UPDATE posts SET data=?,version=? WHERE slug=?');
+      const revision = db.prepare('INSERT INTO revisions VALUES(?,?,?)');
+      const initialRoadPosts = require('./gortynia-stories-and-roads.json').filter(post =>
+        ['gortynia-parakampsi-lagkadia', 'tsimentostrosi-stavrodromio'].includes(post.slug));
+      for (const { slug, sources } of initialRoadPosts) {
+        const post = get(slug);
+        if (!post || post.status !== 'published' || !post.sources?.includes(sources[0])) continue;
+        const { slug: postSlug, version, ...data } = post;
+        const draft = JSON.stringify({ ...data, status:'draft' });
+        update.run(draft, version + 1, postSlug);
+        revision.run(postSlug, version + 1, draft);
+      }
+      db.prepare('INSERT INTO settings VALUES(?,?)').run(marker,'1');
+    });
+  }
+
   return {
-    db, get, save, seed, correctCurrentProfile,
-    importResearch: () => researchSeries.forEach(importResearchSeries),
+    db, get, save, seed, correctCurrentProfile, importResearch,
     list: () => db.prepare('SELECT * FROM posts ORDER BY slug').all().map(decode),
     revisions: slug => db.prepare("SELECT version FROM revisions WHERE slug=? AND json_extract(data, '$.status') <> 'trashed' ORDER BY version DESC").all(slug),
     revision: (slug, version) => {

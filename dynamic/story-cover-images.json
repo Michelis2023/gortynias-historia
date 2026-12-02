@@ -218,5 +218,33 @@
         "credit": "Σταυροδρόμι και Μαυράδα"
       }
     ]
+  },
+  {
+    "articles": [
+      "tripoli-pyrgos-o-dromos-poy-kleinei-kai-i-orimansi-poy-den-orimazei-pote"
+    ],
+    "src": "/images/story-covers/tripoli-pyrgos-1.webp",
+    "sourceUrl": "https://greek-stories-1.onrender.com/stories/tripoli-pyrgos-o-dromos-poy-kleinei-kai-i-orimansi-poy-den-orimazei-pote",
+    "caption": "Εικόνα του άρθρου για τον οδικό άξονα Τρίπολης – Πύργου.",
+    "credit": "Ελληνικές Ιστορίες",
+    "license": "Εικόνα της αρχικής δημοσίευσης",
+    "gallery": [
+      {
+        "src": "/images/story-covers/tripoli-pyrgos-1-2.webp",
+        "caption": "Συμπληρωματική εικόνα της αρχικής δημοσίευσης.",
+        "sourceUrl": "https://greek-stories-1.onrender.com/stories/tripoli-pyrgos-o-dromos-poy-kleinei-kai-i-orimansi-poy-den-orimazei-pote",
+        "credit": "Ελληνικές Ιστορίες"
+      }
+    ]
+  },
+  {
+    "articles": [
+      "tripoli-pyrgos-o-dromos-poy-den-episkeyazetai"
+    ],
+    "src": "/images/story-covers/tripoli-pyrgos-2.webp",
+    "sourceUrl": "https://greek-stories-1.onrender.com/stories/tripoli-pyrgos-o-dromos-poy-den-episkeyazetai",
+    "caption": "Εικόνα του άρθρου για τον οδικό άξονα Τρίπολης – Πύργου.",
+    "credit": "Ελληνικές Ιστορίες",
+    "license": "Εικόνα της αρχικής δημοσίευσης"
   }
 ]

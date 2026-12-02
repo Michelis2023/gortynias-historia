@@ -225,11 +225,18 @@ test('public archive and end-to-end editorial workflow', { timeout:15000 }, asyn
   const fotopoulos = await get('/posts/mimis-fotopoulos-zatouna');
   assert.match(fotopoulos.headers.get('content-security-policy'), /img-src [^;]*https:\/\/www\.searchculture\.gr\/aggregator\/thumbnails\/edm-record\//);
   assert.match(peopleSection, /class="post-preview portrait-preview" href="\/posts\/mimis-fotopoulos-zatouna"/);
-  for (const story of require('./gortynia-stories-and-roads.json')) {
+  const withdrawnRoadPosts = new Set(['gortynia-parakampsi-lagkadia', 'tsimentostrosi-stavrodromio']);
+  const newPosts = [...require('./gortynia-stories-and-roads.json'), ...require('./lagkadia-bypass-articles.json')];
+  for (const story of newPosts) {
     const path = '/posts/' + story.slug;
     const section = await (await get('/section/' + story.category)).text();
-    assert.ok(section.includes('href="' + path + '"'), story.slug);
     const response = await get(path);
+    if (withdrawnRoadPosts.has(story.slug)) {
+      assert.ok(!section.includes('href="' + path + '"'), story.slug);
+      assert.equal(response.status, 404, story.slug);
+      continue;
+    }
+    assert.ok(section.includes('href="' + path + '"'), story.slug);
     assert.equal(response.status, 200);
     const html = await response.text();
     for (const source of story.sources) assert.ok(html.includes('href="' + source.split(' | ')[0] + '"'));
@@ -238,6 +245,7 @@ test('public archive and end-to-end editorial workflow', { timeout:15000 }, asyn
   const editorialImages = [...require('./editorial-images.json'), ...require('./story-cover-images.json')];
   for (const { articles, src, sourceUrl, credit, gallery = [] } of editorialImages) {
     for (const slug of articles) {
+      if (withdrawnRoadPosts.has(slug)) continue;
       const response = await get('/posts/' + slug);
       assert.equal(response.status, 200, slug);
       const html = await response.text();

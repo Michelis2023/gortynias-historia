@@ -723,7 +723,9 @@ async function route(req, res, upload) {
     const popular = db.prepare("SELECT slug,SUM(total) AS total FROM views WHERE day >= date('now','-30 days') GROUP BY slug ORDER BY total DESC LIMIT 20").all()
       .map(row => posts.find(post => post.slug === row.slug)).filter(Boolean).slice(0,3);
     const featured = featuredSlugs().map(slug => posts.find(post => post.slug === slug)).filter(Boolean);
-    return html(res, p.home(posts.slice(0,6), popular, setting('intro'), p.link(setting('newsletter')), posts.find(post => post.slug === p.welcomeSlug), posts.find(post => post.slug === 'gefyri-karytainas-alfeios'), featured), { newsletterForm:true, schema:{ '@context':'https://schema.org', '@type':'WebSite', name:p.title, alternateName:'Gortynias Historia', inLanguage:'el', url:origin, creator:{ '@type':'Person', name:p.projectCreator } } });
+    const featuredSet = new Set(featured.map(post => post.slug));
+    const latest = posts.filter(post => !featuredSet.has(post.slug)).slice(0,6);
+    return html(res, p.home(latest, popular, setting('intro'), p.link(setting('newsletter')), posts.find(post => post.slug === p.welcomeSlug), posts.find(post => post.slug === 'gefyri-karytainas-alfeios'), featured), { newsletterForm:true, schema:{ '@context':'https://schema.org', '@type':'WebSite', name:p.title, alternateName:'Gortynias Historia', inLanguage:'el', url:origin, creator:{ '@type':'Person', name:p.projectCreator } } });
   }
   const category = path.match(/^\/section\/([a-z0-9-]{1,40})$/)?.[1];
   if (category && Object.hasOwn(sections, category)) {

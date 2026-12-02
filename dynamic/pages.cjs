@@ -101,9 +101,11 @@ function layout(content, { origin, path = '/', heading = '', description = subti
       .map(([name,value]) => '<meta property="' + name + '" content="' + escape(value) + '">').join('') +
     '<meta name="twitter:card" content="summary_large_image"><meta name="twitter:title" content="' + escape(pageTitle) +
     '"><meta name="twitter:description" content="' + escape(socialDescription) + '"><meta name="twitter:image" content="' + escape(imageUrl) + '">';
+  const verification = path === '/' && !privatePage
+    ? '<meta name="google-site-verification" content="ybXkt5m5xFs7F2FlSUvHyRrWVcUK4I_yvEUSoHESv98">' : '';
   const structured = schema ? '<script type="application/ld+json">' + JSON.stringify(schema).replace(/</g, '\\u003c') + '</script>' : '';
   return '<!doctype html><html lang="el"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">' +
-    '<title>' + escape(pageTitle) + '</title>' + tags + structured +
+    '<title>' + escape(pageTitle) + '</title>' + tags + verification + structured +
     '<link rel="stylesheet" href="/site.css"><link rel="manifest" href="/manifest.webmanifest"><link rel="icon" type="image/png" href="/icons/history-192.png?v=2">' +
     '<link rel="apple-touch-icon" sizes="180x180" href="/icons/history-180.png?v=2"><meta name="apple-mobile-web-app-title" content="' + escape(installName) + '">' +
     '<meta name="theme-color" content="#17372d">' +

@@ -423,5 +423,27 @@
     "credit": "Pitichinaccio",
     "license": "CC BY 3.0",
     "licenseUrl": "https://creativecommons.org/licenses/by/3.0/"
+  },
+  {
+    "articles": [
+      "archaia-iraia-alfios"
+    ],
+    "src": "https://thumb.wikimedia.org/wikipedia/commons/thumb/f/fc/Monnaie_-_Bronze%2C_H%C3%A9raia%2C_Arcadie%2C_Septime_S%C3%A9v%C3%A8re_-_btv1b8570417w_%281_of_2%29.jpg/500px-Monnaie_-_Bronze%2C_H%C3%A9raia%2C_Arcadie%2C_Septime_S%C3%A9v%C3%A8re_-_btv1b8570417w_%281_of_2%29.jpg",
+    "sourceUrl": "https://commons.wikimedia.org/wiki/File:Monnaie_-_Bronze%2C_H%C3%A9raia%2C_Arcadie%2C_Septime_S%C3%A9v%C3%A8re_-_btv1b8570417w_%281_of_2%29.jpg",
+    "caption": "Χάλκινο νόμισμα της Ηραίας της Αρκαδίας, της εποχής του Σεπτιμίου Σεβήρου.",
+    "credit": "Bibliothèque nationale de France, Monnaies, médailles et antiques, Fonds général 326",
+    "license": "Κοινό κτήμα",
+    "licenseUrl": "https://creativecommons.org/publicdomain/mark/1.0/"
+  },
+  {
+    "articles": [
+      "meli-elatis-mainalou"
+    ],
+    "src": "https://thumb.wikimedia.org/wikipedia/commons/thumb/c/c4/Fir_forest_on_Mt._Mainalo%2C_Greece.jpg/960px-Fir_forest_on_Mt._Mainalo%2C_Greece.jpg",
+    "sourceUrl": "https://commons.wikimedia.org/wiki/File:Fir_forest_on_Mt._Mainalo%2C_Greece.jpg",
+    "caption": "Ελατοδάσος στο Μαίναλο, το φυσικό περιβάλλον της ζώνης παραγωγής του μελιού.",
+    "credit": "Thodoris Κ. Mavraganis",
+    "license": "CC BY-SA 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0/"
   }
 ]

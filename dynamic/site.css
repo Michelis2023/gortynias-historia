@@ -185,3 +185,10 @@ blockquote { border-inline-start:2px solid var(--accent); padding-inline:1rem; f
 .editorial-image.portrait-image { max-width:24rem; }
 .editorial-image.portrait-image img { width:auto; max-width:100%; max-height:29rem; }
 .editorial-image figcaption { margin-top:.4rem; font-size:.87rem; color:var(--muted); }
+
+.editorial-diagram { margin: 1.8rem 0; padding: 1rem; border: 1px solid var(--edge); border-radius: .65rem; background: var(--panel); }
+.editorial-diagram figcaption { margin: 0 0 .8rem; font-size: 1.1rem; color: inherit; }
+.editorial-diagram > ol { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr)); gap: .65rem; padding: 0; margin: 0; list-style: none; }
+.editorial-diagram li { display: grid; gap: .3rem; padding: .8rem; border: 1px solid var(--edge); border-radius: .4rem; }
+.editorial-diagram p { margin: .7rem 0 0; }
+.diagram-sources { font-size: .9rem; }

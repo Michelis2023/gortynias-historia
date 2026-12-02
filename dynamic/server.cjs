@@ -96,10 +96,11 @@ function send(res, status, type, body, extra = {}) {
   }
   res.writeHead(status, {
     'Content-Type': type,
-    'Content-Length': Buffer.byteLength(body),
+    ...(status !== 304 ? { 'Content-Length': Buffer.byteLength(body) } : {}),
     'X-Content-Type-Options': 'nosniff',
     'Referrer-Policy': 'strict-origin-when-cross-origin',
     'X-Frame-Options': 'DENY',
+    'Permissions-Policy': 'camera=(), microphone=(), geolocation=()',
     'Content-Security-Policy': contentSecurityPolicy,
     'Cache-Control': 'no-store',
     ...(secure ? { 'Strict-Transport-Security': 'max-age=31536000' } : {}),
@@ -241,7 +242,7 @@ function find(posts, query) {
   const words = normalize(query).split(/\s+/).filter(Boolean);
   if (!words.length) return [];
   return posts.map(post => {
-    const title = normalize([post.title, post.subtitle, sections[post.category], ...(post.tags || [])].join(' '));
+    const title = normalize([post.title, post.subtitle, post.author, sections[post.category], ...(post.tags || [])].join(' '));
     const text = normalize([post.summary, post.body, (legacy.get(post.legacy) || '').replace(/<[^>]+>/g, ' ')].join(' '));
     const score = words.every(word => title.includes(word) || text.includes(word))
       ? words.reduce((sum, word) => sum + (title.includes(word) ? 4 : 1), 0) : 0;
@@ -580,6 +581,22 @@ const assets = {
   '/images/gortynia-share.png': ['brand/social.png', 'image/png'],
   '/offline.html': ['offline.html', 'text/html; charset=utf-8'],
 };
+const assetCache = new Map();
+
+function serveAsset(req, res, path) {
+  if (!assetCache.has(path)) {
+    const [file, type] = assets[path];
+    const body = readFileSync(join(__dirname, file));
+    const etag = '"' + createHash('sha256').update(body).digest('hex') + '"';
+    assetCache.set(path, { body, type, etag });
+  }
+  const { body, type, etag } = assetCache.get(path);
+  const headers = { ETag:etag, 'Cache-Control':type.startsWith('image/') ? 'public, max-age=3600' : 'public, no-cache' };
+  const tags = req.headers['if-none-match']?.split(',').map(tag => tag.trim().replace(/^W\//, '')) || [];
+  return tags.includes(etag) || tags.includes('*')
+    ? send(res, 304, type, '', headers)
+    : send(res, 200, type, body, headers);
+}
 
 function checkCapacity(extra = 0) {
   if (!cloud) return;
@@ -634,10 +651,7 @@ async function route(req, res, upload) {
   if (path === '/original' || path === '/index.html') {
     return send(res, 308, 'text/plain', '', { Location: path === '/original' ? '/section/archive' : '/' });
   }
-  if (Object.hasOwn(assets, path)) {
-    const [file, type] = assets[path];
-    return send(res, 200, type, readFileSync(join(__dirname, file)));
-  }
+  if (Object.hasOwn(assets, path)) return serveAsset(req, res, path);
   if (path === '/images/og-image.png') return send(res, 200, 'image/png', readFileSync(join(__dirname, '..', 'images', 'og-image.png')));
   if (path === '/manifest.webmanifest') return send(res, 200, 'application/manifest+json', JSON.stringify({
     id:'/', name:p.title, short_name:'Γορτυνία', lang:'el', start_url:'/', scope:'/', display:'standalone',
@@ -703,7 +717,7 @@ async function route(req, res, upload) {
       '<p>Η ιστοσελίδα διατηρεί τοπικά την επιλογή φωτεινής ή σκοτεινής εμφάνισης. Η διαχείριση χρησιμοποιεί cookie σύνδεσης.</p>' +
       '<p>Οι προβολές άρθρων αθροίζονται ανά ημέρα χωρίς προφίλ αναγνώστη. Η καταμέτρηση παραλείπεται όταν ο φυλλομετρητής στέλνει σήμα Global Privacy Control ή Do Not Track.</p>' +
       '<p>Το κείμενο που στέλνετε μέσω της φόρμας παραμένει στη βάση μέχρι να εξεταστεί. Μην συμπεριλαμβάνετε στοιχεία επικοινωνίας ή ευαίσθητα δεδομένα.</p>' +
-      '<p>Οι φωτογραφίες της αρχικής και της ψηφιακής φωτοθήκης μπορεί να φορτώνονται από το Wikimedia Commons. Οι μικρογραφίες βίντεο μπορεί να φορτώνονται από το YouTube. Η αναπαραγωγή και ο χάρτης OpenStreetMap ενεργοποιούνται όταν ανοίξετε την αντίστοιχη προβολή. Οι σύνδεσμοι κοινοποίησης οδηγούν σε εξωτερικές υπηρεσίες.</p>' +
+      '<p>Οι εικόνες του ιστοτόπου μπορεί να φορτώνονται από το Wikimedia Commons ή το SearchCulture.gr. Οι μικρογραφίες βίντεο μπορεί να φορτώνονται από το YouTube. Η αναπαραγωγή και ο χάρτης OpenStreetMap ενεργοποιούνται όταν ανοίξετε την αντίστοιχη προβολή. Οι σύνδεσμοι κοινοποίησης οδηγούν σε εξωτερικές υπηρεσίες.</p>' +
       '<h2>Ενημέρωση με email</h2><p>Όταν πατάτε «Εγγραφή», το email υποβάλλεται απευθείας στο follow.it για τις ενημερώσεις της Γορτυνίας. ' +
       'Η φόρμα δεν αποθηκεύει το email στη βάση του ιστοτόπου. Ο διαχειριστής μπορεί να δει τη διεύθυνση στη λίστα συνδρομητών του follow.it. ' +
       'Μπορείτε να διαγραφείτε από τον σύνδεσμο στο email ενημέρωσης. <a href="https://follow.it/info/privacy">Πολιτική απορρήτου του follow.it</a>.</p></div>', { path, heading:'Ιδιωτικότητα' });
@@ -717,7 +731,8 @@ async function route(req, res, upload) {
     return html(res, '<section class="wrap page"><h1>Αναζήτηση</h1><form class="form" action="/search">' +
       p.field('Λέξεις αναζήτησης','q',query,'search','maxlength="150"') + p.sectionFilter(category) +
       '<button>Αναζήτηση</button></form>' +
-      (query || category ? '<h2>Αποτελέσματα (' + matches.length + ')</h2>' + p.cards(matches) : '') +
+      (query || category ? '<h2>Αποτελέσματα (' + matches.length + ')</h2>' +
+        (matches.length ? p.cards(matches) : '<p>Δεν βρέθηκαν καταχωρίσεις. Δοκιμάστε άλλες λέξεις ή επιλέξτε όλες τις ενότητες.</p>') : '') +
       '</section>', { path, heading:'Αναζήτηση' });
   }
   if (path === '/rss.xml') {

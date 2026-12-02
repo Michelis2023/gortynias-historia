@@ -94,6 +94,19 @@ test('public archive and end-to-end editorial workflow', { timeout:15000 }, asyn
       headers:{ origin:requestOrigin, ...(authenticated ? { cookie } : {}) },
     });
   }
+  const css = await get('/site.css');
+  assert.equal(css.status, 200);
+  assert.equal(css.headers.get('cache-control'), 'public, no-cache');
+  assert.ok(css.headers.get('etag'));
+  const cachedCss = await fetch(origin + '/site.css', { headers:{ 'If-None-Match':css.headers.get('etag') } });
+  assert.equal(cachedCss.status, 304);
+  assert.equal(await cachedCss.text(), '');
+  assert.equal((await get('/admin')).headers.get('cache-control'), 'no-store');
+  assert.match((await get('/')).headers.get('permissions-policy'), /camera=\(\), microphone=\(\), geolocation=\(\)/);
+  assert.match(await (await get('/posts/apografi-2021-dimos-oikismoi')).text(), /editorial-diagram[\s\S]*322 μόνιμοι κάτοικοι[\s\S]*7\.915 μόνιμοι κάτοικοι/);
+  assert.match(await (await get('/posts/scholes-stemnitsas-lagkadia-zygovisti')).text(), /editorial-diagram[\s\S]*1791/);
+  assert.match(await (await get('/search?category=essays&q=' + encodeURIComponent('μιχαλακόπουλος'))).text(), /to-dodekaimero-sta-oreina-choria-tis-gortynias/);
+  assert.match(await (await get('/search?q=qzzzzedqq')).text(), /Δεν βρέθηκαν καταχωρίσεις/);
   const health = await get('/healthz');
   assert.equal(health.status, 200);
   assert.equal(health.headers.has('strict-transport-security'), production);

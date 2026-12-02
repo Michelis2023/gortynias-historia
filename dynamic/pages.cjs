@@ -244,6 +244,41 @@ function editorialFigure(post) {
     ' <a href="' + escape(image.sourceUrl) + '">' + escape(image.credit) + '</a> · ' + license + '</figcaption></figure>';
 }
 
+const editorialDiagrams = {
+  'apografi-2021-dimos-oikismoi': {
+    title:'Τέσσερις κλίμακες της απογραφής του 2021',
+    entries:[
+      ['Οικισμός Δημητσάνα','322 μόνιμοι κάτοικοι'],
+      ['Δημοτική Κοινότητα Δημητσάνης','424 μόνιμοι κάτοικοι'],
+      ['Δημοτική Ενότητα Δημητσάνης','708 μόνιμοι κάτοικοι'],
+      ['Δήμος Γορτυνίας','7.915 μόνιμοι κάτοικοι'],
+    ],
+    description:'Από τον οικισμό στον δήμο. Οι αριθμοί αφορούν διαδοχικά ευρύτερες περιοχές.',
+    references:[[1,'ΕΛΣΤΑΤ']],
+  },
+  'scholes-stemnitsas-lagkadia-zygovisti': {
+    title:'Τρεις σχολικές μαρτυρίες πριν από το 1821',
+    entries:[
+      ['Περίπου 1690','Πατριαρχική σχολή της Στεμνίτσας'],
+      ['1791','Σχολείο του Ζυγοβιστίου'],
+      ['Τέλη του 18ου αιώνα','Σχολή των Λαγκαδίων'],
+    ],
+    description:'Οι χρονολογίες ακολουθούν τις μελέτες που παρατίθενται στο άρθρο.',
+    references:[[1,'Παναγιώτα Κατωπόδη'], [2,'Ελένη Τζώρτζη']],
+  },
+};
+
+function editorialDiagram(post, sources) {
+  if (!Object.hasOwn(editorialDiagrams, post.slug)) return '';
+  const diagram = editorialDiagrams[post.slug];
+  const references = diagram.references
+    .map(([number, label]) => sources[number - 1] ? '<a href="#source-' + number + '">' + escape(label) + '</a>' : '')
+    .filter(Boolean).join(' · ');
+  return '<figure class="editorial-diagram"><figcaption><strong>' + escape(diagram.title) + '</strong></figcaption><ol>' +
+    diagram.entries.map(([heading, detail]) => '<li><strong>' + escape(heading) + '</strong><span>' + escape(detail) + '</span></li>').join('') +
+    '</ol><p>' + escape(diagram.description) + '</p>' + (references ? '<p class="diagram-sources">' + references + '</p>' : '') + '</figure>';
+}
+
 function article(post, oldHtml, related, origin, preview = false) {
   const url = encodeURIComponent(origin + '/posts/' + post.slug);
   const gallery = post.gallery?.length ? post.gallery : editorialImages.get(post.slug)?.gallery;
@@ -268,7 +303,7 @@ function article(post, oldHtml, related, origin, preview = false) {
     (preview ? '<p class="note">Ιδιωτική προεπισκόπηση</p>' : '') +
     (post.legacy ? '<p class="note">Αρχειακό κείμενο. Η τεκμηρίωση των επιμέρους ισχυρισμών βρίσκεται σε εξέλιξη.</p>' : '') +
     (post.cover ? '<img class="cover" src="/media/' + post.cover + '" alt="' + escape(post.coverAlt) + '">' : '') +
-    editorialFigure(post) + body +
+    editorialFigure(post) + body + editorialDiagram(post, sources) +
     (oldHtml ? '<div class="legacy">' + oldHtml +
       '<p class="note">Άδεια αρχειακού υλικού <a href="https://creativecommons.org/licenses/by-nc/4.0/">CC BY-NC 4.0</a></p></div>' : '') +
     (post.youtube ? youtubePlayer(post.youtube) : '') +

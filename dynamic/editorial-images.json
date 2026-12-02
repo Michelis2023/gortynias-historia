@@ -356,5 +356,72 @@
     "caption": "Προσωπογραφία του Κανέλλου Δεληγιάννη.",
     "credit": "Άγνωστος ζωγράφος · Εθνικό Ιστορικό Μουσείο",
     "license": "Κοινό κτήμα"
+  },
+  {
+    "articles": [
+      "panagiotis-potagos-vytina"
+    ],
+    "src": "https://upload.wikimedia.org/wikipedia/commons/a/a1/Panagiotou_Panagiotes_Potagos.jpg",
+    "sourceUrl": "https://commons.wikimedia.org/wiki/File:Panagiotou_Panagiotes_Potagos.jpg",
+    "caption": "Ο Παναγιώτης Ποταγός σε φωτογραφία του 1883.",
+    "credit": "Πέτρος Μωραΐτης · Gallica, Εθνική Βιβλιοθήκη της Γαλλίας",
+    "license": "Κοινό κτήμα",
+    "licenseUrl": "https://creativecommons.org/publicdomain/mark/1.0/"
+  },
+  {
+    "articles": [
+      "nikolaos-dimitrakopoulos-karytaina"
+    ],
+    "src": "https://www.searchculture.gr/aggregator/thumbnails/edm-record/DigASKSA2/000210-22a1b79a-d96f-4f94-9119-0c9fdb96cdaa",
+    "sourceUrl": "https://www.searchculture.gr/aggregator/edm/DigASKSA2/000210-22a1b79a-d96f-4f94-9119-0c9fdb96cdaa",
+    "caption": "Ο Νικόλαος Δημητρακόπουλος σε φωτογραφικό απόκομμα από τα Λευκώματα του Ιωάννη Γεννάδιου.",
+    "credit": "Αμερικανική Σχολή Κλασικών Σπουδών στην Αθήνα · Λευκώματα του Ιωάννη Γεννάδιου, μέσω SearchCulture.gr",
+    "license": "CC BY-NC 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-nc/4.0/"
+  },
+  {
+    "articles": [
+      "tasos-leivaditis-kontovazaina"
+    ],
+    "src": "https://www.searchculture.gr/aggregator/thumbnails/edm-record/vyronas/000110-623",
+    "sourceUrl": "https://www.searchculture.gr/aggregator/edm/vyronas/000110-623",
+    "caption": "Έντυπο του αφιερώματος στον Τάσο Λειβαδίτη, με φωτογραφία του ποιητή. Βύρωνας, 13 Μαρτίου 2006.",
+    "credit": "Πνευματικό Κέντρο Δήμου Βύρωνα · Ψηφιακό Αποθετήριο Δήμου Βύρωνα, μέσω SearchCulture.gr",
+    "license": "CC BY-NC-SA 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-nc-sa/4.0/"
+  },
+  {
+    "articles": [
+      "scholi-vivliothiki-dimitsanas"
+    ],
+    "src": "https://thumb.wikimedia.org/wikipedia/commons/thumb/d/d7/Dimitsana_library.jpeg/500px-Dimitsana_library.jpeg",
+    "sourceUrl": "https://commons.wikimedia.org/wiki/File:Dimitsana_library.jpeg",
+    "caption": "Η Δημόσια Ιστορική Βιβλιοθήκη της Δημητσάνας, τον Αύγουστο του 2020.",
+    "credit": "Sp!ros",
+    "license": "CC BY-SA 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0/"
+  },
+  {
+    "articles": [
+      "pouqueville-psifiako-antitipo"
+    ],
+    "src": "https://thumb.wikimedia.org/wikipedia/commons/thumb/1/1a/Voyage_Pouqueville.jpg/960px-Voyage_Pouqueville.jpg",
+    "sourceUrl": "https://commons.wikimedia.org/wiki/File:Voyage_Pouqueville.jpg",
+    "caption": "Η δεύτερη έκδοση του ταξιδιωτικού έργου του Πουκεβίλ, Παρίσι 1826–1827.",
+    "credit": "Mourad Ben Abdallah (Moumou82)",
+    "license": "CC BY-SA 3.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0/"
+  },
+  {
+    "articles": [
+      "dimos-gortynias-kallikratis",
+      "apografi-2021-dimos-oikismoi"
+    ],
+    "src": "https://upload.wikimedia.org/wikipedia/commons/6/6e/2011_Dimos_Gortynias.png",
+    "sourceUrl": "https://commons.wikimedia.org/wiki/File:2011_Dimos_Gortynias.png",
+    "caption": "Η θέση του Δήμου Γορτυνίας στην Περιφέρεια Πελοποννήσου με τη διοικητική διαίρεση του 2011.",
+    "credit": "Pitichinaccio",
+    "license": "CC BY 3.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by/3.0/"
   }
 ]

@@ -1,6 +1,24 @@
 [
   {
     "articles": [
+      "to-tsampi-tis-argyrainas"
+    ],
+    "src": "/images/argyraina-vineyard.webp",
+    "sourceUrl": "https://greek-stories-1.onrender.com/stories/to-tsampi-tis-argyrainas",
+    "caption": "Η γιαγιά Φωτεινή, η Αργύραινα, στο αμπέλι του χωριού μας, στο Σταυροδρόμι Γορτυνίας Αρκαδίας, τον Σεπτέμβριο του 2003.",
+    "credit": "Μιχαήλ Σωτηρίου Μιχαλακόπουλος",
+    "license": "Οικογενειακό αρχείο",
+    "gallery": [
+      {
+        "src": "/images/argyraina-grapevines.webp",
+        "sourceUrl": "https://greek-stories-1.onrender.com/stories/to-tsampi-tis-argyrainas",
+        "caption": "Η γιαγιά Φωτεινή, η Αργύραινα, ανάμεσα στα κλήματα του αμπελιού μας, τον Σεπτέμβριο του 2003.",
+        "credit": "Μιχαήλ Σωτηρίου Μιχαλακόπουλος · οικογενειακό αρχείο"
+      }
+    ]
+  },
+  {
+    "articles": [
       "giorgos-vasileiou-vytina"
     ],
     "src": "https://upload.wikimedia.org/wikipedia/commons/5/50/George_Vassiliou.jpg",

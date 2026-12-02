@@ -582,6 +582,8 @@ const assets = {
   '/icons/history-192.png': ['brand/history-192.png', 'image/png'],
   '/icons/history-512.png': ['brand/history-512.png', 'image/png'],
   '/images/gortynia-share.png': ['brand/social.png', 'image/png'],
+  '/images/argyraina-vineyard.webp': ['brand/argyraina-vineyard.webp', 'image/webp'],
+  '/images/argyraina-grapevines.webp': ['brand/argyraina-grapevines.webp', 'image/webp'],
   '/offline.html': ['offline.html', 'text/html; charset=utf-8'],
 };
 const assetCache = new Map();

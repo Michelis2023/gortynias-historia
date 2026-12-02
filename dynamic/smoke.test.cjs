@@ -153,6 +153,21 @@ test('public archive and end-to-end editorial workflow', { timeout:15000 }, asyn
   assert.equal(paragraphs.length, 16);
   for (const paragraph of paragraphs) assert.ok(dodekaimeroHtml.includes('<p>' + require('./pages.cjs').escape(paragraph) + '</p>'));
   assert.ok(dodekaimeroHtml.includes('href="' + dodekaimero.sources[0].split(' | ')[0] + '"'));
+  const literature = await (await get('/section/literature')).text();
+  for (const story of require('./gortynia-greek-stories.json')) {
+    const path = '/posts/' + story.slug;
+    assert.ok(literature.includes('href="' + path + '"'), story.slug);
+    const response = await get(path);
+    assert.equal(response.status, 200);
+    const html = await response.text();
+    assert.match(html, /Γράφει ο Μιχαήλ Σωτηρίου Μιχαλακόπουλος/);
+    assert.ok(html.includes('href="' + story.sources[0].split(' | ')[0] + '"'));
+  }
+  for (const image of ['argyraina-vineyard', 'argyraina-grapevines']) {
+    const response = await get('/images/' + image + '.webp');
+    assert.equal(response.status, 200);
+    assert.equal(response.headers.get('content-type'), 'image/webp');
+  }
   for (const [path, destination] of [['/original', '/section/archive'], ['/index.html', '/']]) {
     const formerAddress = await fetch(origin + path, { redirect:'manual' });
     assert.equal(formerAddress.status,308);
@@ -218,11 +233,11 @@ test('public archive and end-to-end editorial workflow', { timeout:15000 }, asyn
       assert.ok(html.includes('src="' + src + '"'), slug);
       assert.ok(html.includes('href="' + sourceUrl + '">'), slug);
       assert.ok(html.includes(credit), slug);
-      assert.ok(html.includes('property="og:image" content="' + src + '"'), slug);
+      assert.ok(html.includes('property="og:image" content="' + new URL(src, publicOrigin).href + '"'), slug);
       for (const item of gallery) {
         assert.ok(html.includes('src="' + item.src + '"'), slug);
         assert.ok(html.includes('href="' + item.sourceUrl + '">'), slug);
-        assert.ok(html.includes('href="' + item.licenseUrl + '">' + item.license), slug);
+        if (item.licenseUrl) assert.ok(html.includes('href="' + item.licenseUrl + '">' + item.license), slug);
       }
     }
   }

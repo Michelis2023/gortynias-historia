@@ -335,5 +335,26 @@
     "credit": "Glorious 93",
     "license": "CC BY-SA 4.0",
     "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0/"
+  },
+  {
+    "articles": [
+      "alekos-leivaditis-kontovazaina"
+    ],
+    "src": "https://www.searchculture.gr/aggregator/thumbnails/edm-record/ELIA/000100-22_628370",
+    "sourceUrl": "https://www.searchculture.gr/aggregator/edm/ELIA/000100-22_628370",
+    "caption": "Ο Αλέκος Λειβαδίτης σε ομαδική φωτογραφία με συναδέλφους του από το μουσικό θέατρο.",
+    "credit": "Πρακτορείο Φωτογραφικών Επικαίρων «Ένωσις» · ΕΛΙΑ–ΜΙΕΤ, μέσω SearchCulture.gr",
+    "license": "CC BY 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by/4.0/"
+  },
+  {
+    "articles": [
+      "kanellos-deligiannis-lagkadia"
+    ],
+    "src": "https://upload.wikimedia.org/wikipedia/commons/4/4d/Oil_painting_portrait_of_Kanellos_Deligiannis.jpg",
+    "sourceUrl": "https://commons.wikimedia.org/wiki/File:Oil_painting_portrait_of_Kanellos_Deligiannis.jpg",
+    "caption": "Προσωπογραφία του Κανέλλου Δεληγιάννη.",
+    "credit": "Άγνωστος ζωγράφος · Εθνικό Ιστορικό Μουσείο",
+    "license": "Κοινό κτήμα"
   }
 ]

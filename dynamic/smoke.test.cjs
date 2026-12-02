@@ -214,7 +214,7 @@ test('public archive and end-to-end editorial workflow', { timeout:15000 }, asyn
     }
   }
   assert.match(peopleSection, /michalis-mouroutsos-lagkadia/);
-  for (const { slug } of require('./gortynia-personalities-series.json')) {
+  for (const { slug } of [...require('./gortynia-personalities-series.json'), ...require('./gortynia-personalities-second-series.json')]) {
     assert.ok(peopleSection.includes('/posts/' + slug), slug);
   }
   const biography = await (await get('/posts/theodoros-kolokotronis-limpovisi')).text();

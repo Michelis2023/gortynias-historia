@@ -72,6 +72,7 @@ if (uploadForm) {
   const actions = uploadForm.querySelector('[data-upload-actions]');
   const editorForm = document.querySelector('form.editor');
   const coverButton = uploadForm.querySelector('[data-cover]');
+  const posterButton = uploadForm.querySelector('[data-video-poster]');
   const attachButton = uploadForm.querySelector('[data-attach]');
   const inlineButton = uploadForm.querySelector('[data-insert-media]');
   let uploaded;
@@ -111,6 +112,7 @@ if (uploadForm) {
       if (actions) {
         actions.hidden = false;
         coverButton.hidden = !response.headers.get('X-Media-Type')?.startsWith('image/');
+        posterButton.hidden = response.headers.get('X-Media-Type') !== 'video/mp4';
         attachButton.disabled = false;
         inlineButton.disabled = false;
       }
@@ -138,6 +140,56 @@ if (uploadForm) {
     insertBlock('[[media:' + uploaded.id + ']]');
     inlineButton.disabled = true;
     output.textContent = 'Το αρχείο προστέθηκε στο κείμενο. Ελέγξτε την προεπισκόπηση.';
+  });
+
+  posterButton?.addEventListener('click', async () => {
+    const current = uploaded;
+    const video = document.createElement('video');
+    video.preload = 'auto';
+    video.muted = true;
+    video.playsInline = true;
+    posterButton.disabled = true;
+    button.disabled = true;
+    output.textContent = 'Λήψη καρέ από το βίντεο…';
+    try {
+      await new Promise((resolve, reject) => {
+        const timeout = setTimeout(() => reject(new Error('Video timed out')), 12000);
+        const finish = callback => value => { clearTimeout(timeout); callback(value); };
+        const failed = finish(reject);
+        video.addEventListener('error', failed, { once:true });
+        video.addEventListener('loadeddata', () => {
+          const time = Math.min(video.duration / 8, 1);
+          if (!Number.isFinite(time) || time <= 0.05) finish(resolve)();
+          else {
+            video.addEventListener('seeked', finish(resolve), { once:true });
+            video.currentTime = time;
+          }
+        }, { once:true });
+        video.src = '/media/' + current.id;
+      });
+      if (!video.videoWidth || !video.videoHeight) throw new Error('Empty frame');
+      const scale = Math.min(1, 1200 / Math.max(video.videoWidth, video.videoHeight));
+      const canvas = document.createElement('canvas');
+      canvas.width = Math.max(1, Math.round(video.videoWidth * scale));
+      canvas.height = Math.max(1, Math.round(video.videoHeight * scale));
+      canvas.getContext('2d').drawImage(video, 0, 0, canvas.width, canvas.height);
+      const frame = await new Promise(resolve => canvas.toBlob(resolve, 'image/jpeg', 0.86));
+      if (!frame) throw new Error('Frame encoding failed');
+      const response = await fetch('/admin/upload', { method:'POST', headers:{ 'Content-Type':'image/jpeg' }, body:frame });
+      if (!response.ok) throw new Error('Poster upload failed');
+      const id = (await response.text()).trim();
+      if (!/^[a-f0-9]{32}$/.test(id)) throw new Error('Invalid image ID');
+      editorForm.elements.cover.value = id;
+      editorForm.elements.coverAlt.value = ('Στιγμιότυπο από το βίντεο: ' + current.title).slice(0,240);
+      output.textContent = 'Το καρέ ορίστηκε ως εξώφυλλο. Αποθηκεύστε το άρθρο.';
+    } catch {
+      output.textContent = 'Δεν δημιουργήθηκε καρέ. Μπορείτε να μεταφορτώσετε χωριστή φωτογραφία εξωφύλλου.';
+    } finally {
+      video.removeAttribute('src');
+      video.load();
+      posterButton.disabled = false;
+      button.disabled = false;
+    }
   });
 
   coverButton?.addEventListener('click', () => {

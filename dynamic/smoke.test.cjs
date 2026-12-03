@@ -474,6 +474,14 @@ test('public archive and end-to-end editorial workflow', { timeout:15000 }, asyn
   assert.match(publishedHtml, /<a href="https:\/\/example.org\/articles\?q=1&amp;year=2026">Πηγή έκδοσης<\/a>/);
   assert.match(publishedHtml, /href="#source-1"/);
   assert.match(publishedHtml, /<video controls playsinline preload="metadata"/);
+  assert.match(publishedHtml, /property="og:video" content="https?:[^"]+\/media\/[a-f0-9]{32}"/);
+  assert.match(publishedHtml, /property="og:video:type" content="video\/mp4"/);
+  const compressedHome = await fetch(origin + '/', { headers:{ 'Accept-Encoding':'gzip' } });
+  assert.equal(compressedHome.headers.get('content-encoding'), 'gzip');
+  assert.match(compressedHome.headers.get('vary'), /Accept-Encoding/);
+  assert.match(await compressedHome.text(), /Επιλεγμένες δημοσιεύσεις/);
+  const uncompressedHome = await fetch(origin + '/', { headers:{ 'Accept-Encoding':'identity, gzip;q=0' } });
+  assert.equal(uncompressedHome.headers.get('content-encoding'), null);
   assert.equal([...publishedHtml.matchAll(/<video controls playsinline preload="metadata"/g)].length, 1);
   assert.match(publishedHtml, /Φωτογραφία στο κείμενο[\s\S]*<video controls[\s\S]*data-youtube="xwNgVae6HNI"[\s\S]*Τέλος του κειμένου/);
   const cards = await (await get('/section/memories')).text();

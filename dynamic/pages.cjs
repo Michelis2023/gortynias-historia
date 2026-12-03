@@ -90,7 +90,7 @@ function rich(value = '', sources = [], renderBlock = () => '') {
   }).join('');
 }
 
-function layout(content, { origin, path = '/', heading = '', description = subtitle, socialDescription = description, image = brandShare, privatePage = false, schema } = {}) {
+function layout(content, { origin, path = '/', heading = '', description = subtitle, socialDescription = description, image = brandShare, video, privatePage = false, schema } = {}) {
   const pageTitle = heading ? heading + ' | ' + title : title;
   const canonical = origin + path;
   const imageUrl = new URL(image, origin).href;
@@ -98,6 +98,8 @@ function layout(content, { origin, path = '/', heading = '', description = subti
     '<link rel="canonical" href="' + escape(canonical) + '"><meta name="description" content="' + escape(description) + '">' +
     [['og:title',pageTitle],['og:description',socialDescription],['og:url',canonical],['og:image',imageUrl],['og:image:alt',pageTitle],['og:site_name','Gortynias Historia'],['og:locale','el_GR'],['og:type',schema?.['@type'] === 'Article' ? 'article' : 'website']]
       .concat(image === brandShare ? [['og:image:width','1200'],['og:image:height','630']] : [])
+      .concat([['og:image:secure_url',imageUrl]])
+      .concat(video ? [['og:video',new URL(video.src, origin).href], ['og:video:secure_url',new URL(video.src, origin).href], ['og:video:type',video.type]] : [])
       .map(([name,value]) => '<meta property="' + name + '" content="' + escape(value) + '">').join('') +
     '<meta name="twitter:card" content="summary_large_image"><meta name="twitter:title" content="' + escape(pageTitle) +
     '"><meta name="twitter:description" content="' + escape(socialDescription) + '"><meta name="twitter:image" content="' + escape(imageUrl) + '">';
@@ -128,6 +130,13 @@ function previewYoutube(post) {
 
 function previewVideo(post) {
   return post.media?.find(file => file.type.startsWith('video/'));
+}
+
+function shareVideo(post) {
+  const file = previewVideo(post);
+  if (file) return { src:'/media/' + file.id, type:file.type };
+  const youtube = previewYoutube(post);
+  return youtube ? { src:'https://www.youtube.com/embed/' + youtube, type:'text/html' } : undefined;
 }
 
 function hasPreviewMedia(post) {
@@ -306,10 +315,16 @@ function article(post, oldHtml, related, origin, preview = false) {
     return mediaFigure(file);
   });
   const cover = post.cover ? '<img class="cover" src="/media/' + post.cover + '" alt="' + escape(post.coverAlt) + '">' : editorialFigure(post);
+  const readingText = oldHtml ? oldHtml.replace(/<[^>]*>/g, ' ') : (post.body || '')
+    .replace(/\[\[(?:media|youtube):[^\]]+\]\]/g, ' ')
+    .replace(/\]\(https?:[^)]+\)/g, ' ');
+  const words = readingText.match(/[\p{L}\p{N}]+/gu)?.length || 0;
+  const readingMinutes = Math.ceil(words / 200);
   return '<article class="wrap reading"><p class="eyebrow"><a href="/section/' + post.category + '">' + escape(sections[post.category]) +
     '</a> · ' + kinds[post.kind] + '</p>' + cover + '<h1>' + escape(post.title) + '</h1>' + opinionLabel(post) +
     (post.subtitle ? '<p class="article-subtitle">' + escape(post.subtitle) + '</p>' : '') +
     (post.author ? '<p class="byline">' + (post.author === 'Κοινότητα Σταυροδρομίου' ? 'Συντάκτης ' : 'Γράφει ο ') + escape(post.author) + '</p>' : '') +
+    (readingMinutes ? '<p class="reading-time">Χρόνος ανάγνωσης · ' + readingMinutes + (readingMinutes === 1 ? ' λεπτό' : ' λεπτά') + '</p>' : '') +
     (post.summary ? '<p class="intro">'  + escape(post.summary) + '</p>' : '') +
     (preview ? '<p class="note">Ιδιωτική προεπισκόπηση</p>' : '') +
     (post.legacy ? '<p class="note">Αρχειακό κείμενο. Η τεκμηρίωση των επιμέρους ισχυρισμών βρίσκεται σε εξέλιξη.</p>' : '') +
@@ -378,7 +393,7 @@ function uploadForm(limits, forEditor = false) {
     (forEditor ? '<div class="toolbar" data-upload-actions hidden>' +
       '<button type="button" data-attach>Προσθήκη στα συνημμένα</button>' +
       '<button type="button" data-insert-media>Εισαγωγή στο κείμενο</button>' +
-      '<button type="button" data-cover>Χρήση ως εξώφυλλο</button></div>' : '') + '</form>';
+      '<button type="button" data-cover>Χρήση ως εξώφυλλο</button><button type="button" data-video-poster hidden>Χρήση καρέ βίντεο ως εξώφυλλο</button></div>' : '') + '</form>';
 }
 
 function edit(post, revisions, draftsOnly, uploadLimits, saved = false) {
@@ -422,5 +437,5 @@ function edit(post, revisions, draftsOnly, uploadLimits, saved = false) {
       '<input type="hidden" name="version" value="' + post.version + '"><button>Μεταφορά στον κάδο</button></form></details>' : '') + '</div>';
 }
 
-module.exports = { title, installName, subtitle, projectCreator, welcomeSlug, historicalMap, escape, link, sourceReference, layout, cards, home, article, previewImage, hasPreviewMedia, previewCard, field, area, select, sectionFilter, uploadForm, edit };
+module.exports = { title, installName, subtitle, projectCreator, welcomeSlug, historicalMap, escape, link, sourceReference, layout, cards, home, article, previewImage, shareVideo, hasPreviewMedia, previewCard, field, area, select, sectionFilter, uploadForm, edit };
 

@@ -1,6 +1,7 @@
 'use strict';
 
 const { createServer } = require('node:http');
+const { gzipSync } = require('node:zlib');
 const { createHash, createHmac, randomBytes, timingSafeEqual } = require('node:crypto');
 const { mkdtempSync, readFileSync } = require('node:fs');
 const { join } = require('node:path');
@@ -131,6 +132,16 @@ function html(res, body, meta = {}, status = 200) {
     db.prepare("INSERT INTO site_views VALUES(date('now'),1) ON CONFLICT(day) DO UPDATE SET total=total+1").run();
     if (slug) db.prepare("INSERT INTO views VALUES(?,date('now'),1) ON CONFLICT(slug,day) DO UPDATE SET total=total+1").run(slug);
     trafficDirty = true;
+  }
+  if (!meta.privatePage && Buffer.byteLength(markup) >= 2048) {
+    headers.Vary = 'Accept-Encoding';
+    const gzip = req.headers['accept-encoding']?.split(',').some(value => {
+      const [encoding, quality] = value.trim().split(';');
+      return encoding.toLowerCase() === 'gzip' && (!quality || Number(quality.trim().replace(/^q=/i,'')) > 0);
+    });
+    if (gzip) return send(res, status, 'text/html; charset=utf-8', gzipSync(markup, { level:4 }), {
+      ...headers, 'Content-Encoding':'gzip',
+    });
   }
   send(res, status, 'text/html; charset=utf-8', markup, headers);
 }
@@ -671,7 +682,7 @@ function postPage(res, post, posts) {
   const image = p.previewImage(post)?.src || '/social/' + post.slug + '.png';
   const description = post.summary || post.teaser || post.subtitle || p.subtitle;
   return html(res, p.article(post, archiveText(post), related, origin), {
-    heading: post.title, description, path: canonical, image,
+    heading: post.title, description, path: canonical, image, video:p.shareVideo(post),
     socialDescription: post.subtitle && post.subtitle !== description ? post.subtitle + ' · ' + description : description,
     schema: { '@context':'https://schema.org', '@type':'Article', headline:post.title, description, ...(post.subtitle ? { alternativeHeadline:post.subtitle } : {}),
       mainEntityOfPage:origin + canonical, image:new URL(image, origin).href, inLanguage:'el', ...(post.author ? { author:{ '@type':'Person', name:post.author } } : {}), ...((post.legacy || post.imported) ? {} : { datePublished:post.publishAt }) },

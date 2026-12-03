@@ -353,6 +353,22 @@ test('public archive and end-to-end editorial workflow', { timeout:15000 }, asyn
   assert.match(remembered.headers.get('set-cookie'), /Max-Age=7776000/);
   assert.equal((await get('/admin/backup', true)).status,401);
   cookie = remembered.headers.get('set-cookie').split(';')[0];
+  assert.equal((await get('/admin/traffic')).status, 401);
+  async function trafficTotal() {
+    const report = await (await get('/admin/traffic', true)).text();
+    assert.match(report, /Δημοφιλέστερες δημοσιεύσεις/);
+    return Number(report.match(/id="traffic-total">([0-9.]+)</)[1].replaceAll('.', ''));
+  }
+  const beforeTraffic = await trafficTotal();
+  assert.equal((await get('/')).status, 200);
+  assert.equal((await get('/section/history')).status, 200);
+  assert.equal((await get('/posts/theodoros-kolokotronis-limpovisi')).status, 200);
+  assert.equal((await get('/', true)).status, 200);
+  assert.equal((await fetch(origin + '/', { method:'HEAD' })).status, 200);
+  assert.equal((await fetch(origin + '/', { headers:{ 'sec-gpc':'1' } })).status, 200);
+  assert.equal((await fetch(origin + '/', { headers:{ dnt:'1' } })).status, 200);
+  assert.equal((await get('/not-a-public-page')).status, 404);
+  assert.equal(await trafficTotal(), beforeTraffic + 3);
   const homeBefore = await (await get('/')).text();
   const featuredBefore = homeBefore.match(/<section id="featured">[\s\S]*?<\/section>/)?.[0] || '';
   for (const slug of ['to-tsampi-tis-argyrainas', 'theodoros-kolokotronis-limpovisi', 'tripoli-pyrgos-o-dromos-poy-kleinei-kai-i-orimansi-poy-den-orimazei-pote']) {

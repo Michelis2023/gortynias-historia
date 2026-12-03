@@ -47,6 +47,7 @@ function openStore(path) {
     'CREATE TABLE IF NOT EXISTS sessions (id TEXT PRIMARY KEY, expires INTEGER NOT NULL);' +
     'CREATE TABLE IF NOT EXISTS logins (address TEXT PRIMARY KEY, attempts INTEGER NOT NULL, reset INTEGER NOT NULL);' +
     'CREATE TABLE IF NOT EXISTS views (slug TEXT NOT NULL REFERENCES posts(slug), day TEXT NOT NULL, total INTEGER NOT NULL, PRIMARY KEY(slug,day));' +
+    'CREATE TABLE IF NOT EXISTS site_views (day TEXT PRIMARY KEY, total INTEGER NOT NULL);' +
     'CREATE TABLE IF NOT EXISTS settings (key TEXT PRIMARY KEY, value TEXT NOT NULL);' +
     'CREATE TABLE IF NOT EXISTS submissions (id TEXT PRIMARY KEY, data TEXT NOT NULL);'
   );

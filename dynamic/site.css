@@ -194,3 +194,7 @@ blockquote { border-inline-start:2px solid var(--accent); padding-inline:1rem; f
 .editorial-diagram li { display: grid; gap: .3rem; padding: .8rem; border: 1px solid var(--edge); border-radius: .4rem; }
 .editorial-diagram p { margin: .7rem 0 0; }
 .diagram-sources { font-size: .9rem; }
+
+.admin-traffic table { width:min(100%,26rem); border-collapse:collapse; margin-block:1rem; text-align:start; }
+.admin-traffic :is(th,td) { text-align:start; padding:.55rem .7rem; border-bottom:1px solid var(--edge); }
+.admin-traffic li { margin-block:.45rem; }

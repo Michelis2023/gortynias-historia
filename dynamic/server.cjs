@@ -31,6 +31,7 @@ const dataFile = cloudEnabled ? join(mkdtempSync(join(tmpdir(),'gortynia-live-')
 const cloud = cloudEnabled ? cloudStore(process.env.TURSO_DATABASE_URL, process.env.TURSO_AUTH_TOKEN, dataFile) : null;
 let store, db, copies, collaborators;
 let mutation = Promise.resolve();
+let trafficDirty = false;
 let cloudFailed = false;
 const pendingResponses = new WeakMap();
 function loadSections() {
@@ -122,7 +123,16 @@ function html(res, body, meta = {}, status = 200) {
   const headers = meta.newsletterForm ? {
     'Content-Security-Policy': contentSecurityPolicy + ' https://api.follow.it https://follow.it',
   } : {};
-  send(res, status, 'text/html; charset=utf-8', p.layout(body, { origin, ...meta }), headers);
+  const markup = p.layout(body, { origin, ...meta });
+  const req = res.req;
+  if (status === 200 && !meta.privatePage && req.method === 'GET' &&
+      req.headers['sec-gpc'] !== '1' && req.headers.dnt !== '1' && !session(req)) {
+    const slug = meta.path?.startsWith('/posts/') ? meta.path.slice('/posts/'.length) : '';
+    db.prepare("INSERT INTO site_views VALUES(date('now'),1) ON CONFLICT(day) DO UPDATE SET total=total+1").run();
+    if (slug) db.prepare("INSERT INTO views VALUES(?,date('now'),1) ON CONFLICT(slug,day) DO UPDATE SET total=total+1").run(slug);
+    trafficDirty = true;
+  }
+  send(res, status, 'text/html; charset=utf-8', markup, headers);
 }
 
 function redirect(res, path, headers = {}) {
@@ -405,8 +415,8 @@ async function admin(req, res, path, method, upload) {
     const featuredFields = featuredSlugs().map((slug, index) =>
       p.select('Επιλεγμένη δημοσίευση ' + (index + 1), 'featured' + index, featuredOptions, slug)).join('');
     const submissions = db.prepare('SELECT * FROM submissions').all();
-    const rankings = db.prepare("SELECT slug,SUM(total) AS total FROM views WHERE day >= date('now','-30 days') GROUP BY slug ORDER BY total DESC LIMIT 10").all();
     return html(res, '<div class="wrap page"><h1>Διαχείριση αρχείου</h1>' + quick + '<div class="toolbar"><a class="button" href="/admin/team">Συνεργάτες</a>' +
+      '<a class="button" href="/admin/traffic">Επισκεψιμότητα</a>' +
       '<a class="button" href="/admin/backup">Λήψη αντιγράφου βάσης</a>' +
       (copies ? '<a class="button" href="/admin/snapshots">Αποθηκευμένα αντίγραφα</a>' : '') +
       form('/admin/logout', '', 'Αποσύνδεση') + '</div>' + library +
@@ -415,13 +425,29 @@ async function admin(req, res, path, method, upload) {
       '<ul>' + Object.entries(sections).map(([key,label]) => '<li>' + p.escape(label) + ' · <code>' + key + '</code></li>').join('') + '</ul>' +
       form('/admin/category', p.field('Αναγνωριστικό κατηγορίας', 'key', '', 'text', 'required pattern="[a-z0-9\\-]{1,40}"') +
         p.field('Όνομα κατηγορίας', 'label', '', 'text', 'required maxlength="100"'), 'Αποθήκευση κατηγορίας') + '</details>' +
-      '<h2>Προβολές τελευταίων 30 ημερών</h2>' + (rankings.length ? '<ul>' + rankings.map(row =>
-        '<li>' + p.escape(store.get(row.slug)?.title) + ' · ' + row.total + '</li>').join('') + '</ul>' : '<p>Δεν έχουν καταγραφεί προβολές.</p>') +
       '<h2>Υποβολές αναγνωστών</h2>' + (submissions.length ? submissions.map(row => {
         const item = JSON.parse(row.data);
         return '<article class="card"><h3>' + p.escape(item.title) + '</h3><p class="pre">' + p.escape(item.body) + '</p>' +
           form('/admin/submission', '<input type="hidden" name="id" value="' + row.id + '"><button name="discard" value="1">Απόρριψη</button>', 'Μεταφορά σε προσχέδιο') + '</article>';
       }).join('') : '<p>Δεν υπάρχουν υποβολές προς έλεγχο.</p>') + '</div>', meta);
+  }
+  if (path === '/admin/traffic' && method === 'GET') {
+    const days = db.prepare("SELECT day,total FROM site_views WHERE day >= date('now','-29 days') ORDER BY day DESC").all();
+    const total = days.reduce((sum, day) => sum + day.total, 0);
+    const top = db.prepare("SELECT slug,SUM(total) AS total FROM views WHERE day >= date('now','-29 days') GROUP BY slug ORDER BY total DESC,slug")
+      .all().filter(row => visible(store.get(row.slug))).slice(0,10);
+    const number = new Intl.NumberFormat('el-GR');
+    const date = new Intl.DateTimeFormat('el-GR', { timeZone:'UTC', dateStyle:'medium' });
+    return html(res, '<div class="wrap page admin-traffic"><p><a href="/admin">Διαχείριση</a></p>' +
+      '<h1>Επισκεψιμότητα</h1><h2>Προβολές τελευταίων 30 ημερών</h2>' +
+      '<p><strong id="traffic-total">' + number.format(total) + '</strong> προβολές σελίδων στον ιστότοπο</p>' +
+      '<p>Οι συνολικές προβολές καταγράφονται από την ενεργοποίηση του πίνακα. Κάθε άνοιγμα σελίδας μετρά ως προβολή. Οι μετρήσεις ομαδοποιούνται ανά ημέρα UTC.</p>' +
+      (days.length ? '<details><summary>Ανάλυση ανά ημέρα</summary><table><thead><tr><th scope="col">Ημερομηνία</th><th scope="col">Προβολές</th></tr></thead><tbody>' +
+        days.map(day => '<tr><th scope="row"><time datetime="' + day.day + '">' + date.format(new Date(day.day)) + '</time></th><td>' +
+          number.format(day.total) + '</td></tr>').join('') + '</tbody></table></details>' : '<p>Δεν έχουν καταγραφεί ακόμη προβολές.</p>') +
+      '<h2>Δημοφιλέστερες δημοσιεύσεις</h2>' + (top.length ? '<ol>' + top.map(row =>
+        '<li><a href="/posts/' + row.slug + '">' + p.escape(store.get(row.slug).title) + '</a> · ' + number.format(row.total) +
+        ' προβολές</li>').join('') + '</ol>' : '<p>Δεν έχουν καταγραφεί προβολές δημοσιεύσεων.</p>') + '</div>', meta);
   }
   if (path === '/admin/edit' && method === 'GET') {
     const params = new URL(req.url, origin).searchParams;
@@ -742,16 +768,12 @@ async function route(req, res, upload) {
   if (slug) {
     const post = posts.find(item => item.slug === slug);
     if (!post) fail(404, 'Η καταχώριση δεν βρέθηκε.');
-    if (method === 'GET' && req.headers['sec-gpc'] !== '1' && req.headers.dnt !== '1' && !session(req)) {
-      db.prepare("INSERT INTO views VALUES(?,date('now'),1) ON CONFLICT(slug,day) DO UPDATE SET total=total+1").run(slug);
-      db.prepare("DELETE FROM views WHERE day < date('now','-90 days')").run();
-    }
     return postPage(res, post, posts);
   }
   if (path === '/privacy') {
     return html(res, '<div class="wrap reading"><h1>Ιδιωτικότητα</h1>' +
       '<p>Η ιστοσελίδα διατηρεί τοπικά την επιλογή φωτεινής ή σκοτεινής εμφάνισης. Η διαχείριση χρησιμοποιεί cookie σύνδεσης.</p>' +
-      '<p>Οι προβολές άρθρων αθροίζονται ανά ημέρα χωρίς προφίλ αναγνώστη. Η καταμέτρηση παραλείπεται όταν ο φυλλομετρητής στέλνει σήμα Global Privacy Control ή Do Not Track.</p>' +
+      '<p>Οι προβολές δημόσιων σελίδων αθροίζονται ανά ημέρα χωρίς προφίλ αναγνώστη. Η καταμέτρηση παραλείπεται όταν ο φυλλομετρητής στέλνει σήμα Global Privacy Control ή Do Not Track.</p>' +
       '<p>Το κείμενο που στέλνετε μέσω της φόρμας παραμένει στη βάση μέχρι να εξεταστεί. Μην συμπεριλαμβάνετε στοιχεία επικοινωνίας ή ευαίσθητα δεδομένα.</p>' +
       '<p>Οι εικόνες του ιστοτόπου μπορεί να φορτώνονται από το Wikimedia Commons ή το SearchCulture.gr. Οι μικρογραφίες βίντεο μπορεί να φορτώνονται από το YouTube. Η αναπαραγωγή και ο χάρτης OpenStreetMap ενεργοποιούνται όταν ανοίξετε την αντίστοιχη προβολή. Οι σύνδεσμοι κοινοποίησης οδηγούν σε εξωτερικές υπηρεσίες.</p>' +
       '<h2>Ενημέρωση με email</h2><p>Όταν πατάτε «Εγγραφή», το email υποβάλλεται απευθείας στο follow.it για τις ενημερώσεις της Γορτυνίας. ' +
@@ -820,7 +842,10 @@ async function handleRequest(req, res, upload) {
     try {
       await route(req,res,upload);
       if (pending.response?.[0] < 400) {
-        try { await cloud.persist(db); }
+        try {
+          await cloud.persist(db);
+          trafficDirty = false;
+        }
         catch (error) {
           console.error('Durable storage write failed:',error.message);
           cloudFailed = true;
@@ -846,6 +871,15 @@ async function start() {
   copies = snapshots(db,dataFile);
   loadSections();
   if (cloud) await cloud.persist(db);
+  setInterval(() => {
+    if (!trafficDirty || cloudFailed) return;
+    mutation = mutation.then(async () => {
+      if (!trafficDirty || cloudFailed) return;
+      db.exec("DELETE FROM site_views WHERE day < date('now','-90 days'); DELETE FROM views WHERE day < date('now','-90 days')");
+      if (cloud) await cloud.persist(db);
+      trafficDirty = false;
+    }).catch(error => console.error('Traffic storage write failed:', error.message));
+  }, 5 * 60 * 1000).unref();
   createServer((req,res) => {
     handle(req,res).catch(error => {
       if (res.headersSent) return res.destroy();

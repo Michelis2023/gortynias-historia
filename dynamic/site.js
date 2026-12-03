@@ -223,3 +223,20 @@ document.querySelectorAll('[data-youtube]').forEach(video => video.addEventListe
   video.append(frame);
 }));
 
+
+const readingSize = document.querySelector('[data-reading-size]');
+if (readingSize) {
+  const articleText = document.getElementById(readingSize.getAttribute('aria-controls'));
+  const storageKey = 'reading-font-size';
+  const sizes = Array.from(readingSize.options, option => option.value);
+  try {
+    const savedSize = localStorage.getItem(storageKey);
+    if (sizes.includes(savedSize)) readingSize.value = savedSize;
+  } catch { /* The preference still works when storage is disabled. */ }
+  articleText.dataset.readingSize = readingSize.value;
+  readingSize.addEventListener('change', () => {
+    articleText.dataset.readingSize = readingSize.value;
+    try { localStorage.setItem(storageKey, readingSize.value); } catch { /* Storage is optional. */ }
+  });
+  readingSize.closest('label').hidden = false;
+}

@@ -328,9 +328,9 @@ function article(post, oldHtml, related, origin, preview = false) {
     (post.summary ? '<p class="intro">'  + escape(post.summary) + '</p>' : '') +
     (preview ? '<p class="note">Ιδιωτική προεπισκόπηση</p>' : '') +
     (post.legacy ? '<p class="note">Αρχειακό κείμενο. Η τεκμηρίωση των επιμέρους ισχυρισμών βρίσκεται σε εξέλιξη.</p>' : '') +
-    body + editorialDiagram(post, sources) +
+    '<label class="reading-size" hidden>Μέγεθος γραμμάτων <select data-reading-size aria-controls="article-text"><option value="small">Μικρό</option><option value="normal" selected>Κανονικό</option><option value="large">Μεγάλο</option><option value="larger">Μεγαλύτερο</option></select></label><div id="article-text">' + body + editorialDiagram(post, sources) +
     (oldHtml ? '<div class="legacy">' + oldHtml +
-      '<p class="note">Άδεια αρχειακού υλικού <a href="https://creativecommons.org/licenses/by-nc/4.0/">CC BY-NC 4.0</a></p></div>' : '') +
+      '<p class="note">Άδεια αρχειακού υλικού <a href="https://creativecommons.org/licenses/by-nc/4.0/">CC BY-NC 4.0</a></p></div>' : '') + '</div>' +
     (post.youtube ? youtubePlayer(post.youtube) : '') +
     (gallery?.length ? '<div class="archive-gallery">' + gallery.map(item => {
       return '<figure><img loading="lazy" decoding="async" referrerpolicy="no-referrer" src="' + escape(item.src) +

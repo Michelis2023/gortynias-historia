@@ -1,6 +1,7 @@
 'use strict';
 
 const { sections, sectionGroups, kinds } = require('./catalog.cjs');
+const shareCovers = require('./share-covers.json');
 const editorialImages = new Map([
   ...require('./editorial-images.json'),
   ...require('./story-cover-images.json'),
@@ -93,11 +94,13 @@ function rich(value = '', sources = [], renderBlock = () => '') {
 function layout(content, { origin, path = '/', heading = '', description = subtitle, socialDescription = description, image = brandShare, video, privatePage = false, schema } = {}) {
   const pageTitle = heading ? heading + ' | ' + title : title;
   const canonical = origin + path;
-  const imageUrl = new URL(image, origin).href;
+  const shareCover = shareCovers[image];
+  const imageUrl = new URL(shareCover || image, origin).href;
   const tags = privatePage ? '<meta name="robots" content="noindex,nofollow">' :
     '<link rel="canonical" href="' + escape(canonical) + '"><meta name="description" content="' + escape(description) + '">' +
     [['og:title',pageTitle],['og:description',socialDescription],['og:url',canonical],['og:image',imageUrl],['og:image:alt',pageTitle],['og:site_name','Gortynias Historia'],['og:locale','el_GR'],['og:type',schema?.['@type'] === 'Article' ? 'article' : 'website']]
       .concat(image === brandShare ? [['og:image:width','1200'],['og:image:height','630']] : [])
+      .concat(shareCover ? [['og:image:type','image/jpeg']] : [])
       .concat([['og:image:secure_url',imageUrl]])
       .concat(video ? [['og:video',new URL(video.src, origin).href], ['og:video:secure_url',new URL(video.src, origin).href], ['og:video:type',video.type]] : [])
       .map(([name,value]) => '<meta property="' + name + '" content="' + escape(value) + '">').join('') +

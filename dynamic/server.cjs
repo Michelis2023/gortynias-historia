@@ -650,6 +650,10 @@ for (const image of require('./story-cover-images.json')) {
     if (file) assets[src] = ['brand/story-covers/' + file, 'image/webp'];
   }
 }
+for (const path of Object.values(require('./share-covers.json'))) {
+  const file = path.match(/^\/images\/share-covers\/([a-f0-9]{20}\.jpg)$/)?.[1];
+  if (file) assets[path] = ['brand/share-covers/' + file, 'image/jpeg'];
+}
 const assetCache = new Map();
 
 function serveAsset(req, res, path) {

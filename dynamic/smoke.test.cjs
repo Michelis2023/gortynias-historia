@@ -247,6 +247,12 @@ test('public archive and end-to-end editorial workflow', { timeout:15000 }, asyn
     assert.ok(html.includes(story.author));
   }
   const editorialImages = [...require('./editorial-images.json'), ...require('./story-cover-images.json')];
+  const shareCovers = require('./share-covers.json');
+  for (const path of Object.values(shareCovers)) {
+    const image = await get(path);
+    assert.equal(image.status, 200, path);
+    assert.equal(image.headers.get('content-type'), 'image/jpeg', path);
+  }
   for (const { articles, src, sourceUrl, credit, gallery = [] } of editorialImages) {
     for (const slug of articles) {
       if (withdrawnRoadPosts.has(slug)) continue;
@@ -257,7 +263,7 @@ test('public archive and end-to-end editorial workflow', { timeout:15000 }, asyn
       assert.ok(coverAt >= 0 && coverAt < html.indexOf('<h1>'), slug);
       assert.ok(html.includes('href="' + sourceUrl + '">'), slug);
       assert.ok(html.includes(credit), slug);
-      assert.ok(html.includes('property="og:image" content="' + new URL(src, publicOrigin).href + '"'), slug);
+      assert.ok(html.includes('property="og:image" content="' + new URL(shareCovers[src] || src, publicOrigin).href + '"'), slug);
       for (const path of [src, ...gallery.map(item => item.src)].filter(path => path.startsWith('/images/'))) {
         const image = await get(path);
         assert.equal(image.status, 200, path);

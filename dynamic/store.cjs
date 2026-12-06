@@ -34,6 +34,7 @@ const researchSeries = [
   ['gortynia-lagkadia-bypass-articles', require('./lagkadia-bypass-articles.json')],
   ['gortynia-launch-articles', launchArticles],
   ['gortynia-personalities-second-series', require('./gortynia-personalities-second-series.json')],
+  ['gortynia-ellinismos-pagkosmia-istoria-2026-12-06', require('./ellinismos-pagkosmia-istoria.json')],
 ];
 
 function openStore(path) {

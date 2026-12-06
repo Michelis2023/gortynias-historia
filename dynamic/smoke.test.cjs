@@ -47,6 +47,27 @@ test('reader links omit repository code and keep readable external sources', () 
   assert.ok(!html.includes(code));
 });
 
+test('one-article editorial import preserves its exact body and never overwrites an existing edition', () => {
+  const { openStore } = require('./store.cjs');
+  const [original] = require('./ellinismos-pagkosmia-istoria.json');
+  const archive = openStore(':memory:');
+  const existing = openStore(':memory:');
+  try {
+    archive.importResearch();
+    assert.equal(archive.get(original.slug).status, 'published');
+    assert.equal(archive.get(original.slug).body, original.body);
+    assert.deepEqual(archive.get(original.slug).sources, original.sources);
+    archive.importResearch();
+    assert.deepEqual(archive.revisions(original.slug).map(row => row.version), [1]);
+
+    existing.save(original.slug, { body:'Έκδοση του διαχειριστή.', status:'draft' }, 0);
+    existing.importResearch();
+    assert.equal(existing.get(original.slug).body, 'Έκδοση του διαχειριστή.');
+    assert.equal(existing.get(original.slug).status, 'draft');
+    assert.deepEqual(existing.revisions(original.slug).map(row => row.version), [1]);
+  } finally { archive.db.close(); existing.db.close(); }
+});
+
 test('public archive and end-to-end editorial workflow', { timeout:15000 }, async t => {
   const socket = createServer();
   socket.listen(0, '127.0.0.1');
@@ -107,6 +128,37 @@ test('public archive and end-to-end editorial workflow', { timeout:15000 }, asyn
   assert.match(await (await get('/posts/scholes-stemnitsas-lagkadia-zygovisti')).text(), /editorial-diagram[\s\S]*1791/);
   assert.match(await (await get('/search?category=essays&q=' + encodeURIComponent('μιχαλακόπουλος'))).text(), /to-dodekaimero-sta-oreina-choria-tis-gortynias/);
   assert.match(await (await get('/search?q=qzzzzedqq')).text(), /Δεν βρέθηκαν καταχωρίσεις/);
+  const [essay] = require('./ellinismos-pagkosmia-istoria.json');
+  const essayUrl = '/posts/' + essay.slug;
+  const essayCover = '/images/' + essay.slug + '.png';
+  const essayResponse = await get(essayUrl);
+  assert.equal(essayResponse.status, 200);
+  const essayPage = await essayResponse.text();
+  const { escape } = require('./pages.cjs');
+  assert.ok(essayPage.includes('<h1>' + escape(essay.title) + '</h1>'));
+  assert.ok(essayPage.includes('class="article-subtitle">' + escape(essay.subtitle)));
+  assert.ok(essayPage.includes('class="byline">Γράφει ο ' + essay.author));
+  assert.ok(essayPage.includes('<h2>Πηγές και επιλεγμένη βιβλιογραφία</h2>'));
+  assert.ok(essayPage.includes('<h3>Αρχαία ελληνική ιστορία, φιλοσοφία και δημοκρατία</h3>'));
+  assert.ok(essayPage.includes('<hr>'));
+  assert.ok(essayPage.includes('Μιχαήλ Πελοποννήσιος'));
+  const bibliographyLinks = Array.from(essay.body.matchAll(/\]\((https?:[^)]+)\)/g), match => match[1]);
+  assert.equal(bibliographyLinks.length, 16);
+  for (const url of bibliographyLinks) assert.ok(essayPage.includes('href="' + escape(url) + '"'), url);
+  assert.ok(essayPage.includes('property="og:title" content="' + escape(essay.title)));
+  assert.ok(essayPage.includes('property="og:description" content="' + escape(essay.subtitle) + ' · Υπάρχουν σελίδες'));
+  assert.ok(essayPage.includes('property="og:image" content="' + publicOrigin + essayCover + '"'));
+  assert.ok(essayPage.includes('property="og:url" content="' + publicOrigin + essayUrl + '"'));
+  assert.ok(essayPage.includes('rel="canonical" href="' + publicOrigin + essayUrl + '"'));
+  const originalCover = await get(essayCover);
+  assert.equal(originalCover.status, 200);
+  assert.equal(originalCover.headers.get('content-type'), 'image/png');
+  const coverHash = require('node:crypto').createHash('sha256').update(Buffer.from(await originalCover.arrayBuffer())).digest('hex');
+  assert.equal(coverHash, '8390d72c59de859d8bc6a00a8d1a2e4e6eddc7b60038a65a08700e99be5f7c9c');
+  const englishArticleSection = await (await get('/section/essays')).text();
+  assert.ok(englishArticleSection.includes('href="' + essayUrl + '"'));
+  assert.ok(englishArticleSection.includes(escape(essay.subtitle)));
+
   const health = await get('/healthz');
   assert.equal(health.status, 200);
   assert.equal(health.headers.has('strict-transport-security'), production);
@@ -267,7 +319,7 @@ test('public archive and end-to-end editorial workflow', { timeout:15000 }, asyn
       for (const path of [src, ...gallery.map(item => item.src)].filter(path => path.startsWith('/images/'))) {
         const image = await get(path);
         assert.equal(image.status, 200, path);
-        assert.equal(image.headers.get('content-type'), 'image/webp');
+        assert.equal(image.headers.get('content-type'), path.endsWith('.png') ? 'image/png' : 'image/webp');
       }
       for (const item of gallery) {
         assert.ok(html.includes('src="' + item.src + '"'), slug);

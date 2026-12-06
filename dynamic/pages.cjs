@@ -58,7 +58,7 @@ function sourceReference(value) {
   return { url: link(url.trim()), label: label.join(' | ').trim() };
 }
 
-function rich(value = '', sources = [], renderBlock = () => '') {
+function rich(value = '', sources = [], renderBlock = () => '', extendedFormatting = false) {
   function format(text) {
     return escape(text)
       .replace(/\*\*([^*\n]+)\*\*/g, '<strong>$1</strong>')
@@ -85,6 +85,8 @@ function rich(value = '', sources = [], renderBlock = () => '') {
     if (lines.every(line => line.startsWith('- '))) {
       return '<ul>' + lines.map(line => '<li>' + inline(line.slice(2)) + '</li>').join('') + '</ul>';
     }
+    if (extendedFormatting && lines.length === 1 && block.startsWith('### ')) return '<h3>' + inline(block.slice(4)) + '</h3>';
+    if (extendedFormatting && block === '---') return '<hr>';
     if (lines.length === 1 && block.startsWith('## ')) return '<h2>' + inline(block.slice(3)) + '</h2>';
     if (lines.length === 1 && block.startsWith('> ')) return '<blockquote>' + inline(block.slice(2)) + '</blockquote>';
     return '<p>' + lines.map(inline).join('<br>') + '</p>';
@@ -316,7 +318,7 @@ function article(post, oldHtml, related, origin, preview = false) {
     if (!file) return '';
     inlineMedia.add(id);
     return mediaFigure(file);
-  });
+  }, post.slug === 'ellinismos-pagkosmia-istoria');
   const cover = post.cover ? '<img class="cover" src="/media/' + post.cover + '" alt="' + escape(post.coverAlt) + '">' : editorialFigure(post);
   const readingText = oldHtml ? oldHtml.replace(/<[^>]*>/g, ' ') : (post.body || '')
     .replace(/\[\[(?:media|youtube):[^\]]+\]\]/g, ' ')

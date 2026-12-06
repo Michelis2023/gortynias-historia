@@ -642,6 +642,7 @@ const assets = {
   '/images/gortynia-share.png': ['brand/social.png', 'image/png'],
   '/images/argyraina-vineyard.webp': ['brand/argyraina-vineyard.webp', 'image/webp'],
   '/images/argyraina-grapevines.webp': ['brand/argyraina-grapevines.webp', 'image/webp'],
+  '/images/ellinismos-pagkosmia-istoria.png': ['brand/ellinismos-pagkosmia-istoria.png', 'image/png'],
   '/offline.html': ['offline.html', 'text/html; charset=utf-8'],
 };
 for (const image of require('./story-cover-images.json')) {

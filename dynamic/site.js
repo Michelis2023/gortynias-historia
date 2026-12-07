@@ -240,3 +240,125 @@ if (readingSize) {
   });
   readingSize.closest('label').hidden = false;
 }
+
+(() => {
+  const regions = 'article.reading';
+  const selector = 'img, video[controls], iframe';
+  const videoHosts = new Set([
+    'www.youtube.com', 'www.youtube-nocookie.com', 'player.vimeo.com',
+    'www.facebook.com', 'www.tiktok.com',
+  ]);
+  if (typeof HTMLDialogElement === 'undefined' || !HTMLDialogElement.prototype.showModal) return;
+
+  const prepared = new WeakSet();
+  let dialog;
+  let content;
+  let close;
+  let trigger;
+
+  function open(media, control) {
+    if (!dialog) {
+      dialog = document.createElement('dialog');
+      dialog.className = 'reader-media-dialog';
+      dialog.setAttribute('aria-label', 'Μεγάλη προβολή πολυμέσων');
+      close = document.createElement('button');
+      close.type = 'button';
+      close.className = 'reader-media-close';
+      close.textContent = 'Κλείσιμο';
+      close.addEventListener('click', () => dialog.close());
+      content = document.createElement('div');
+      content.className = 'reader-media-content';
+      dialog.append(close, content);
+      document.body.append(dialog);
+      dialog.addEventListener('click', event => {
+        if (event.target === dialog) dialog.close();
+      });
+      dialog.addEventListener('close', () => {
+        content.replaceChildren();
+        if (trigger?.isConnected) trigger.focus({ preventScroll: true });
+        trigger = undefined;
+      });
+    }
+    const enlarged = document.createElement(media.localName);
+    if (media instanceof HTMLImageElement) {
+      enlarged.src = control instanceof HTMLAnchorElement ? control.href : media.src || media.currentSrc;
+      enlarged.alt = media.alt;
+      enlarged.referrerPolicy = media.referrerPolicy;
+    } else if (media instanceof HTMLVideoElement) {
+      enlarged.src = media.currentSrc || media.src || media.querySelector('source[src]')?.src || '';
+      if (!enlarged.getAttribute('src')) return;
+      enlarged.controls = true;
+      enlarged.playsInline = true;
+      enlarged.preload = 'metadata';
+      enlarged.poster = media.poster;
+      const position = media.currentTime;
+      media.pause();
+      if (position > 0) enlarged.addEventListener('loadedmetadata', () => {
+        if (position < enlarged.duration) enlarged.currentTime = position;
+      }, { once: true });
+      for (const track of media.querySelectorAll('track')) enlarged.append(track.cloneNode());
+    } else {
+      enlarged.title = media.title || 'Βίντεο';
+      for (const name of ['allow', 'sandbox', 'referrerpolicy']) {
+        if (media.hasAttribute(name)) enlarged.setAttribute(name, media.getAttribute(name));
+      }
+      enlarged.allowFullscreen = true;
+      enlarged.src = media.src;
+    }
+    trigger = control;
+    content.replaceChildren(enlarged);
+    dialog.showModal();
+    close.focus();
+  }
+
+  function prepare(media) {
+    if (prepared.has(media) || !media.closest(regions) || media.closest('.card, button, .reader-media-dialog')) return;
+    if (media instanceof HTMLImageElement) {
+      if (!media.getAttribute('src')) return;
+      const link = media.closest('a[href]');
+      if (link && link.href !== media.src && !/\.(?:avif|gif|jpe?g|png|webp)(?:[?#]|$)/i.test(link.href)) return;
+      const control = link || media;
+      control.classList.add('reader-media-zoom');
+      control.setAttribute('aria-haspopup', 'dialog');
+      control.setAttribute('aria-label', ['Μεγέθυνση φωτογραφίας', media.alt].filter(Boolean).join(' — '));
+      if (!link) {
+        control.tabIndex = 0;
+        control.setAttribute('role', 'button');
+        control.addEventListener('keydown', event => {
+          if (event.key !== 'Enter' && event.key !== ' ') return;
+          event.preventDefault();
+          open(media, control);
+        });
+      }
+      control.addEventListener('click', event => {
+        if (event.defaultPrevented || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+        event.preventDefault();
+        open(media, control);
+      });
+    } else {
+      if (media instanceof HTMLIFrameElement) {
+        const url = new URL(media.src || location.href);
+        if (url.protocol !== 'https:' || !videoHosts.has(url.hostname)) return;
+      }
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.className = 'reader-media-expand';
+      button.textContent = 'Μεγέθυνση βίντεο';
+      button.setAttribute('aria-haspopup', 'dialog');
+      button.addEventListener('click', () => open(media, button));
+      media.after(button);
+    }
+    prepared.add(media);
+  }
+
+  function scan(node) {
+    if (!(node instanceof Element) || node.closest('.reader-media-dialog')) return;
+    if (node.matches(selector)) prepare(node);
+    node.querySelectorAll(selector).forEach(prepare);
+  }
+
+  scan(document.body);
+  new MutationObserver(records => {
+    for (const record of records) record.addedNodes.forEach(scan);
+  }).observe(document.body, { childList: true, subtree: true });
+})();

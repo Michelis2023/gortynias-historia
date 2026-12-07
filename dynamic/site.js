@@ -243,18 +243,48 @@ if (readingSize) {
 
 (() => {
   const regions = 'article.reading';
-  const selector = 'img, video[controls], iframe';
-  const videoHosts = new Set([
-    'www.youtube.com', 'www.youtube-nocookie.com', 'player.vimeo.com',
-    'www.facebook.com', 'www.tiktok.com',
-  ]);
+  const selector = 'img';
   if (typeof HTMLDialogElement === 'undefined' || !HTMLDialogElement.prototype.showModal) return;
 
   const prepared = new WeakSet();
+  const photoControls = new WeakMap();
   let dialog;
   let content;
   let close;
   let trigger;
+  let navigation, previous, next, counter;
+  let photos = [];
+  let photoIndex = 0;
+  let gesture;
+
+  function showPhoto(step = 0) {
+    if (!photos.length) return;
+    const target = photoIndex + step;
+    if (target < 0 || target >= photos.length) return;
+    photoIndex = target;
+    const photo = photos[photoIndex];
+    const control = photoControls.get(photo);
+    const enlarged = new Image();
+    enlarged.src = control instanceof HTMLAnchorElement ? control.href : photo.src || photo.currentSrc;
+    enlarged.alt = photo.alt;
+    enlarged.referrerPolicy = photo.referrerPolicy;
+    enlarged.draggable = false;
+    enlarged.className = 'reader-media-slide';
+    content.replaceChildren(enlarged);
+    counter.textContent = (photoIndex + 1) + ' / ' + photos.length;
+    previous.setAttribute('aria-disabled', String(photoIndex === 0));
+    next.setAttribute('aria-disabled', String(photoIndex === photos.length - 1));
+  }
+
+  function galleryButton(text, label, step) {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.className = 'reader-media-step';
+    button.textContent = text;
+    button.setAttribute('aria-label', label);
+    button.addEventListener('click', () => showPhoto(step));
+    return button;
+  }
 
   function open(media, control) {
     if (!dialog) {
@@ -268,86 +298,80 @@ if (readingSize) {
       close.addEventListener('click', () => dialog.close());
       content = document.createElement('div');
       content.className = 'reader-media-content';
-      dialog.append(close, content);
+      navigation = document.createElement('div');
+      navigation.className = 'reader-media-navigation';
+      navigation.setAttribute('role', 'group');
+      navigation.setAttribute('aria-label', 'Πλοήγηση φωτογραφιών');
+      previous = galleryButton('←', 'Προηγούμενη φωτογραφία', -1);
+      next = galleryButton('→', 'Επόμενη φωτογραφία', 1);
+      counter = document.createElement('span');
+      counter.setAttribute('aria-live', 'polite');
+      navigation.append(previous, counter, next);
+      dialog.append(close, content, navigation);
+      dialog.addEventListener('keydown', event => {
+        if (photos.length < 2 || (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight')) return;
+        event.preventDefault();
+        showPhoto(event.key === 'ArrowLeft' ? -1 : 1);
+      });
+      content.addEventListener('pointerdown', event => {
+        if (photos.length < 2 || !event.isPrimary || event.button !== 0 ||
+            !event.target.matches('.reader-media-slide')) return;
+        gesture = { id: event.pointerId, x: event.clientX, y: event.clientY };
+        content.setPointerCapture(event.pointerId);
+      });
+      content.addEventListener('pointerup', event => {
+        if (gesture?.id !== event.pointerId) return;
+        const dx = event.clientX - gesture.x;
+        const dy = event.clientY - gesture.y;
+        gesture = undefined;
+        if (Math.abs(dx) >= 45 && Math.abs(dx) > Math.abs(dy) * 1.25) showPhoto(dx < 0 ? 1 : -1);
+      });
+      content.addEventListener('pointercancel', () => { gesture = undefined; });
       document.body.append(dialog);
       dialog.addEventListener('click', event => {
         if (event.target === dialog) dialog.close();
       });
       dialog.addEventListener('close', () => {
         content.replaceChildren();
+        photos = [];
+        gesture = undefined;
         if (trigger?.isConnected) trigger.focus({ preventScroll: true });
         trigger = undefined;
       });
     }
-    const enlarged = document.createElement(media.localName);
-    if (media instanceof HTMLImageElement) {
-      enlarged.src = control instanceof HTMLAnchorElement ? control.href : media.src || media.currentSrc;
-      enlarged.alt = media.alt;
-      enlarged.referrerPolicy = media.referrerPolicy;
-    } else if (media instanceof HTMLVideoElement) {
-      enlarged.src = media.currentSrc || media.src || media.querySelector('source[src]')?.src || '';
-      if (!enlarged.getAttribute('src')) return;
-      enlarged.controls = true;
-      enlarged.playsInline = true;
-      enlarged.preload = 'metadata';
-      enlarged.poster = media.poster;
-      const position = media.currentTime;
-      media.pause();
-      if (position > 0) enlarged.addEventListener('loadedmetadata', () => {
-        if (position < enlarged.duration) enlarged.currentTime = position;
-      }, { once: true });
-      for (const track of media.querySelectorAll('track')) enlarged.append(track.cloneNode());
-    } else {
-      enlarged.title = media.title || 'Βίντεο';
-      for (const name of ['allow', 'sandbox', 'referrerpolicy']) {
-        if (media.hasAttribute(name)) enlarged.setAttribute(name, media.getAttribute(name));
-      }
-      enlarged.allowFullscreen = true;
-      enlarged.src = media.src;
-    }
+    photos = [...media.closest(regions).querySelectorAll('img')].filter(photo => photoControls.has(photo));
+    photoIndex = photos.indexOf(media);
+    navigation.hidden = photos.length < 2;
+    showPhoto();
     trigger = control;
-    content.replaceChildren(enlarged);
     dialog.showModal();
     close.focus();
   }
 
   function prepare(media) {
     if (prepared.has(media) || !media.closest(regions) || media.closest('.card, button, .reader-media-dialog')) return;
-    if (media instanceof HTMLImageElement) {
-      if (!media.getAttribute('src')) return;
-      const link = media.closest('a[href]');
-      if (link && link.href !== media.src && !/\.(?:avif|gif|jpe?g|png|webp)(?:[?#]|$)/i.test(link.href)) return;
-      const control = link || media;
-      control.classList.add('reader-media-zoom');
-      control.setAttribute('aria-haspopup', 'dialog');
-      control.setAttribute('aria-label', ['Μεγέθυνση φωτογραφίας', media.alt].filter(Boolean).join(' — '));
-      if (!link) {
-        control.tabIndex = 0;
-        control.setAttribute('role', 'button');
-        control.addEventListener('keydown', event => {
-          if (event.key !== 'Enter' && event.key !== ' ') return;
-          event.preventDefault();
-          open(media, control);
-        });
-      }
-      control.addEventListener('click', event => {
-        if (event.defaultPrevented || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+    if (!media.getAttribute('src')) return;
+    const link = media.closest('a[href]');
+    if (link && link.href !== media.src && !/\.(?:avif|gif|jpe?g|png|webp)(?:[?#]|$)/i.test(link.href)) return;
+    const control = link || media;
+    photoControls.set(media, control);
+    control.classList.add('reader-media-zoom');
+    control.setAttribute('aria-haspopup', 'dialog');
+    control.setAttribute('aria-label', ['Μεγέθυνση φωτογραφίας', media.alt].filter(Boolean).join(' — '));
+    if (!link) {
+      control.tabIndex = 0;
+      control.setAttribute('role', 'button');
+      control.addEventListener('keydown', event => {
+        if (event.key !== 'Enter' && event.key !== ' ') return;
         event.preventDefault();
         open(media, control);
       });
-    } else {
-      if (media instanceof HTMLIFrameElement) {
-        const url = new URL(media.src || location.href);
-        if (url.protocol !== 'https:' || !videoHosts.has(url.hostname)) return;
-      }
-      const button = document.createElement('button');
-      button.type = 'button';
-      button.className = 'reader-media-expand';
-      button.textContent = 'Μεγέθυνση βίντεο';
-      button.setAttribute('aria-haspopup', 'dialog');
-      button.addEventListener('click', () => open(media, button));
-      media.after(button);
     }
+    control.addEventListener('click', event => {
+      if (event.defaultPrevented || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+      event.preventDefault();
+      open(media, control);
+    });
     prepared.add(media);
   }
 

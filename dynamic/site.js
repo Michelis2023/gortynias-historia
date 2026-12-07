@@ -390,14 +390,23 @@ if (readingSize) {
 (() => {
   const selector = '[data-reader-video-slide]';
   const initialized = new WeakSet();
+  if (typeof HTMLDialogElement === 'undefined' || !HTMLDialogElement.prototype.showModal) return;
 
-  function stop(slide) {
-    for (const media of slide.querySelectorAll('video')) media.pause();
-    for (const player of slide.querySelectorAll('iframe')) player.remove();
+  function stopInline(slide) {
+    slide.querySelector('video')?.pause();
+    slide.querySelector('iframe')?.remove();
     const embed = slide.querySelector('[data-video-embed]');
     if (embed) embed.hidden = false;
     const youtube = slide.querySelector('details[data-youtube]');
     if (youtube) youtube.open = false;
+  }
+
+  function button(text, label = text) {
+    const control = document.createElement('button');
+    control.type = 'button';
+    control.textContent = text;
+    control.setAttribute('aria-label', label);
+    return control;
   }
 
   function setup(first) {
@@ -407,65 +416,102 @@ if (readingSize) {
     if (slides.length < 2) return;
     slides.forEach(item => initialized.add(item));
 
+    const dialog = document.createElement('dialog');
+    dialog.className = 'reader-video-fullscreen';
+    dialog.setAttribute('aria-label', 'Βίντεο σε πλήρη οθόνη');
+    const close = button('Κλείσιμο');
+    close.className = 'reader-video-close';
+    const stage = document.createElement('div');
+    stage.className = 'reader-video-stage';
     const navigation = document.createElement('div');
     navigation.className = 'reader-video-navigation';
     navigation.setAttribute('role', 'group');
     navigation.setAttribute('aria-label', 'Πλοήγηση βίντεο');
+    const previous = button('←', 'Προηγούμενο βίντεο');
+    const next = button('→', 'Επόμενο βίντεο');
     const position = document.createElement('span');
     position.className = 'reader-video-position';
     position.setAttribute('aria-live', 'polite');
+    position.title = 'Σύρετε αριστερά ή δεξιά για αλλαγή βίντεο';
+    navigation.append(previous, position, next);
+    dialog.append(close, stage, navigation);
 
-    function button(symbol, label) {
-      const control = document.createElement('button');
-      control.type = 'button';
-      control.textContent = symbol;
-      control.setAttribute('aria-label', label);
-      return control;
-    }
-
-    const previous = button('←', 'Προηγούμενο βίντεο');
-    const next = button('→', 'Επόμενο βίντεο');
+    const times = new WeakMap();
     let active = 0;
+    let trigger;
     let gesture;
 
-    function updateControls() {
-      position.textContent = 'Βίντεο ' + (active + 1) + ' / ' + slides.length;
-      previous.setAttribute('aria-disabled', String(active === 0));
-      next.setAttribute('aria-disabled', String(active === slides.length - 1));
+    function clearPlayer() {
+      const current = stage.querySelector('video');
+      if (current) {
+        times.set(slides[active], current.currentTime);
+        current.pause();
+      }
+      stage.replaceChildren();
     }
 
-    function select(target, scroll = false) {
-      if (target < 0 || target >= slides.length || target === active) return;
-      const focused = navigation.contains(document.activeElement) ? document.activeElement : null;
-      stop(slides[active]);
-      active = target;
-      slides[active].before(navigation);
-      updateControls();
-      if (focused) focused.focus({ preventScroll: true });
-      if (scroll) navigation.scrollIntoView({ block: 'start' });
+    function show(index, resume = false) {
+      if (index < 0 || index >= slides.length) return;
+      clearPlayer();
+      active = index;
+      const slide = slides[index];
+      const original = slide.querySelector('video[controls]');
+      const embedded = slide.querySelector('[data-video-embed]')?.dataset.videoEmbed;
+      const youtube = slide.querySelector('[data-youtube]')?.dataset.youtube;
+      const frame = slide.querySelector('iframe');
+      const address = embedded || frame?.src || (youtube ? 'https://www.youtube-nocookie.com/embed/' + encodeURIComponent(youtube) : '');
+      stopInline(slide);
+
+      if (original) {
+        const video = original.cloneNode(true);
+        video.removeAttribute('id');
+        video.removeAttribute('autoplay');
+        video.playsInline = true;
+        video.preload = 'metadata';
+        const time = times.get(slide) ?? original.currentTime;
+        if (time > 0) video.addEventListener('loadedmetadata', () => {
+          if (time < video.duration) video.currentTime = time;
+        }, { once: true });
+        stage.append(video);
+        if (resume) video.play().catch(() => {});
+      } else if (address) {
+        const player = document.createElement('iframe');
+        player.src = address;
+        player.title = frame?.title || 'Βίντεο ' + (index + 1);
+        player.allow = 'encrypted-media; picture-in-picture; fullscreen';
+        player.allowFullscreen = true;
+        player.referrerPolicy = 'strict-origin-when-cross-origin';
+        stage.append(player);
+      }
+      position.textContent = 'Βίντεο ' + (index + 1) + ' / ' + slides.length;
+      previous.setAttribute('aria-disabled', String(index === 0));
+      next.setAttribute('aria-disabled', String(index === slides.length - 1));
     }
 
-    function move(step) {
-      select(active + step, true);
+    function finish() {
+      if (document.fullscreenElement === dialog) document.exitFullscreen().catch(() => {});
+      dialog.close();
     }
 
-    slides.forEach((slide, index) => {
-      slide.addEventListener('play', () => select(index), true);
-      const embed = slide.querySelector('[data-video-embed]');
-      if (embed) embed.addEventListener('click', () => select(index));
-      const youtube = slide.querySelector('details[data-youtube]');
-      if (youtube) youtube.addEventListener('toggle', () => {
-        if (youtube.open) select(index);
-      });
-    });
-
-    previous.addEventListener('click', () => move(-1));
-    next.addEventListener('click', () => move(1));
-    navigation.addEventListener('keydown', event => {
-      if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return;
+    close.addEventListener('click', finish);
+    dialog.addEventListener('cancel', event => {
       event.preventDefault();
-      move(event.key === 'ArrowLeft' ? -1 : 1);
+      finish();
     });
+    dialog.addEventListener('close', () => {
+      clearPlayer();
+      gesture = undefined;
+      dialog.remove();
+      if (trigger?.isConnected) trigger.focus({ preventScroll: true });
+    });
+    previous.addEventListener('click', () => show(active - 1));
+    next.addEventListener('click', () => show(active + 1));
+    dialog.addEventListener('keydown', event => {
+      if (event.target.closest('video, iframe') || (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight')) return;
+      event.preventDefault();
+      show(active + (event.key === 'ArrowLeft' ? -1 : 1));
+    });
+
     position.addEventListener('pointerdown', event => {
       if (!event.isPrimary || event.button !== 0) return;
       gesture = { id: event.pointerId, x: event.clientX, y: event.clientY };
@@ -476,17 +522,32 @@ if (readingSize) {
       const dx = event.clientX - gesture.x;
       const dy = event.clientY - gesture.y;
       gesture = undefined;
-      if (Math.abs(dx) >= 40 && Math.abs(dx) > Math.abs(dy) * 1.25) move(dx < 0 ? 1 : -1);
+      if (Math.abs(dx) >= 40 && Math.abs(dx) > Math.abs(dy) * 1.25) show(active + (dx < 0 ? 1 : -1));
     });
     position.addEventListener('pointercancel', () => { gesture = undefined; });
-    position.title = 'Σύρετε αριστερά ή δεξιά για αλλαγή βίντεο';
-    navigation.append(previous, position, next);
-    first.before(navigation);
-    updateControls();
+
+    slides.forEach((slide, index) => {
+      const open = button('Πλήρης οθόνη', 'Πλήρης οθόνη για το βίντεο ' + (index + 1));
+      open.className = 'reader-video-open';
+      open.setAttribute('aria-haspopup', 'dialog');
+      open.addEventListener('click', () => {
+        trigger = open;
+        const original = slide.querySelector('video');
+        const resume = original && !original.paused;
+        if (resume) times.set(slide, original.currentTime);
+        slides.filter(item => item !== slide).forEach(stopInline);
+        document.body.append(dialog);
+        dialog.showModal();
+        show(index, resume);
+        close.focus();
+        dialog.requestFullscreen?.().catch(() => {});
+      });
+      slide.append(open);
+    });
   }
 
   function scan(node) {
-    if (!(node instanceof Element)) return;
+    if (!(node instanceof Element) || node.closest('.reader-video-fullscreen')) return;
     if (node.matches(selector)) setup(node);
     node.querySelectorAll(selector).forEach(setup);
   }

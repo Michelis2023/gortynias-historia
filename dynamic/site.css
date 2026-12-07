@@ -266,3 +266,35 @@ blockquote { border-inline-start:2px solid var(--accent); padding-inline:1rem; f
   cursor: pointer;
 }
 .reader-media-step[aria-disabled="true"] { opacity: .45; cursor: default; }
+
+[data-reader-video-slide][hidden] { display: none !important; }
+.reader-video-navigation {
+  display: flex;
+  align-items: stretch;
+  gap: .3rem;
+  max-width: 32rem;
+  margin: .5rem auto;
+  border: 1px solid currentColor;
+  border-radius: .45rem;
+}
+.reader-video-navigation > button, .reader-video-position {
+  display: grid;
+  place-items: center;
+  min-height: 44px;
+}
+.reader-video-navigation > button {
+  min-width: 44px;
+  padding: .25rem .4rem;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+.reader-video-navigation > button[aria-disabled="true"] { opacity: .45; cursor: default; }
+.reader-video-position {
+  flex: 1;
+  touch-action: pan-y pinch-zoom;
+  user-select: none;
+  cursor: grab;
+}

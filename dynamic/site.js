@@ -386,3 +386,97 @@ if (readingSize) {
     for (const record of records) record.addedNodes.forEach(scan);
   }).observe(document.body, { childList: true, subtree: true });
 })();
+
+(() => {
+  const selector = '[data-reader-video-slide]';
+  const initialized = new WeakSet();
+
+  function stop(slide) {
+    for (const media of slide.querySelectorAll('video')) media.pause();
+    for (const player of slide.querySelectorAll('iframe')) player.remove();
+    const embed = slide.querySelector('[data-video-embed]');
+    if (embed) embed.hidden = false;
+    const youtube = slide.querySelector('details[data-youtube]');
+    if (youtube) youtube.open = false;
+  }
+
+  function setup(first) {
+    if (initialized.has(first) || first.previousElementSibling?.matches(selector)) return;
+    const slides = [];
+    for (let item = first; item?.matches(selector); item = item.nextElementSibling) slides.push(item);
+    if (slides.length < 2) return;
+    slides.forEach(item => initialized.add(item));
+
+    const navigation = document.createElement('div');
+    navigation.className = 'reader-video-navigation';
+    navigation.setAttribute('role', 'group');
+    navigation.setAttribute('aria-label', 'Πλοήγηση βίντεο');
+    const position = document.createElement('span');
+    position.className = 'reader-video-position';
+    position.setAttribute('aria-live', 'polite');
+
+    function button(symbol, label) {
+      const control = document.createElement('button');
+      control.type = 'button';
+      control.textContent = symbol;
+      control.setAttribute('aria-label', label);
+      return control;
+    }
+
+    const previous = button('←', 'Προηγούμενο βίντεο');
+    const next = button('→', 'Επόμενο βίντεο');
+    let active = 0;
+    let gesture;
+
+    function display() {
+      slides.forEach((slide, index) => { slide.hidden = index !== active; });
+      position.textContent = 'Βίντεο ' + (active + 1) + ' / ' + slides.length;
+      previous.setAttribute('aria-disabled', String(active === 0));
+      next.setAttribute('aria-disabled', String(active === slides.length - 1));
+    }
+
+    function move(step) {
+      const target = active + step;
+      if (target < 0 || target >= slides.length) return;
+      stop(slides[active]);
+      active = target;
+      display();
+    }
+
+    previous.addEventListener('click', () => move(-1));
+    next.addEventListener('click', () => move(1));
+    navigation.addEventListener('keydown', event => {
+      if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return;
+      event.preventDefault();
+      move(event.key === 'ArrowLeft' ? -1 : 1);
+    });
+    position.addEventListener('pointerdown', event => {
+      if (!event.isPrimary || event.button !== 0) return;
+      gesture = { id: event.pointerId, x: event.clientX, y: event.clientY };
+      position.setPointerCapture(event.pointerId);
+    });
+    position.addEventListener('pointerup', event => {
+      if (gesture?.id !== event.pointerId) return;
+      const dx = event.clientX - gesture.x;
+      const dy = event.clientY - gesture.y;
+      gesture = undefined;
+      if (Math.abs(dx) >= 40 && Math.abs(dx) > Math.abs(dy) * 1.25) move(dx < 0 ? 1 : -1);
+    });
+    position.addEventListener('pointercancel', () => { gesture = undefined; });
+    position.title = 'Σύρετε αριστερά ή δεξιά για αλλαγή βίντεο';
+    navigation.append(previous, position, next);
+    first.before(navigation);
+    display();
+  }
+
+  function scan(node) {
+    if (!(node instanceof Element)) return;
+    if (node.matches(selector)) setup(node);
+    node.querySelectorAll(selector).forEach(setup);
+  }
+
+  scan(document.body);
+  new MutationObserver(records => {
+    for (const record of records) record.addedNodes.forEach(scan);
+  }).observe(document.body, { childList: true, subtree: true });
+})();

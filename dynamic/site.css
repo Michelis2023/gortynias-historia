@@ -267,13 +267,14 @@ blockquote { border-inline-start:2px solid var(--accent); padding-inline:1rem; f
 }
 .reader-media-step[aria-disabled="true"] { opacity: .45; cursor: default; }
 
-[data-reader-video-slide][hidden] { display: none !important; }
+[data-reader-video-slide] + [data-reader-video-slide] { margin-block-start: 1rem; }
 .reader-video-navigation {
   display: flex;
   align-items: stretch;
   gap: .3rem;
   max-width: 32rem;
-  margin: .5rem auto;
+  margin: 1rem auto .5rem;
+  scroll-margin-top: 5rem;
   border: 1px solid currentColor;
   border-radius: .45rem;
 }

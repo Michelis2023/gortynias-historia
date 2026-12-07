@@ -428,20 +428,36 @@ if (readingSize) {
     let active = 0;
     let gesture;
 
-    function display() {
-      slides.forEach((slide, index) => { slide.hidden = index !== active; });
+    function updateControls() {
       position.textContent = 'Βίντεο ' + (active + 1) + ' / ' + slides.length;
       previous.setAttribute('aria-disabled', String(active === 0));
       next.setAttribute('aria-disabled', String(active === slides.length - 1));
     }
 
-    function move(step) {
-      const target = active + step;
-      if (target < 0 || target >= slides.length) return;
+    function select(target, scroll = false) {
+      if (target < 0 || target >= slides.length || target === active) return;
+      const focused = navigation.contains(document.activeElement) ? document.activeElement : null;
       stop(slides[active]);
       active = target;
-      display();
+      slides[active].before(navigation);
+      updateControls();
+      if (focused) focused.focus({ preventScroll: true });
+      if (scroll) navigation.scrollIntoView({ block: 'start' });
     }
+
+    function move(step) {
+      select(active + step, true);
+    }
+
+    slides.forEach((slide, index) => {
+      slide.addEventListener('play', () => select(index), true);
+      const embed = slide.querySelector('[data-video-embed]');
+      if (embed) embed.addEventListener('click', () => select(index));
+      const youtube = slide.querySelector('details[data-youtube]');
+      if (youtube) youtube.addEventListener('toggle', () => {
+        if (youtube.open) select(index);
+      });
+    });
 
     previous.addEventListener('click', () => move(-1));
     next.addEventListener('click', () => move(1));
@@ -466,7 +482,7 @@ if (readingSize) {
     position.title = 'Σύρετε αριστερά ή δεξιά για αλλαγή βίντεο';
     navigation.append(previous, position, next);
     first.before(navigation);
-    display();
+    updateControls();
   }
 
   function scan(node) {

@@ -146,7 +146,7 @@ test('public archive and end-to-end editorial workflow', { timeout:15000 }, asyn
   assert.equal(bibliographyLinks.length, 16);
   for (const url of bibliographyLinks) assert.ok(essayPage.includes('href="' + escape(url) + '"'), url);
   assert.ok(essayPage.includes('property="og:title" content="' + escape(essay.title)));
-  assert.ok(essayPage.includes('property="og:description" content="' + escape(essay.subtitle) + ' · Υπάρχουν σελίδες'));
+  assert.ok(essayPage.includes('property="og:description" content="' + escape(essay.subtitle) + ' Υπάρχουν σελίδες'));
   assert.ok(essayPage.includes('property="og:image" content="' + publicOrigin + essayCover + '"'));
   assert.ok(essayPage.includes('property="og:url" content="' + publicOrigin + essayUrl + '"'));
   assert.ok(essayPage.includes('rel="canonical" href="' + publicOrigin + essayUrl + '"'));

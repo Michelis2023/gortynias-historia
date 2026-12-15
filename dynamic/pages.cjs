@@ -93,20 +93,25 @@ function rich(value = '', sources = [], renderBlock = () => '', extendedFormatti
   }).join('');
 }
 
-function layout(content, { origin, path = '/', heading = '', description = subtitle, socialDescription = description, image = brandShare, video, privatePage = false, schema } = {}) {
+function layout(content, { origin, path = '/', heading = '', description = subtitle, socialDescription = description, image = brandShare, imageType, imageAlt, video, privatePage = false, schema } = {}) {
   const pageTitle = heading ? heading + ' | ' + title : title;
   const canonical = origin + path;
   const shareCover = shareCovers[image];
   const imageUrl = new URL(shareCover || image, origin).href;
+  const generated = image === brandShare || image.startsWith('/social/');
+  const cardType = shareCover ? 'image/jpeg' : generated ? 'image/png' : imageType;
+  const cardTitle = schema?.['@type'] === 'Article' ? heading : pageTitle;
+  const alternateImage = cardType === 'image/webp' ? [['og:image',origin + brandShare], ['og:image:type','image/png'], ['og:image:width','1200'], ['og:image:height','630']] : [];
   const tags = privatePage ? '<meta name="robots" content="noindex,nofollow">' :
     '<link rel="canonical" href="' + escape(canonical) + '"><meta name="description" content="' + escape(description) + '">' +
-    [['og:title',pageTitle],['og:description',socialDescription],['og:url',canonical],['og:image',imageUrl],['og:image:alt',pageTitle],['og:site_name','Gortynias Historia'],['og:locale','el_GR'],['og:type',schema?.['@type'] === 'Article' ? 'article' : 'website']]
-      .concat(image === brandShare ? [['og:image:width','1200'],['og:image:height','630']] : [])
-      .concat(shareCover ? [['og:image:type','image/jpeg']] : [])
-      .concat([['og:image:secure_url',imageUrl]])
+    [['og:title',cardTitle],['og:description',socialDescription],['og:url',canonical],['og:image',imageUrl],['og:image:alt',imageAlt || cardTitle],['og:site_name','Gortynias Historia'],['og:locale','el_GR'],['og:type',schema?.['@type'] === 'Article' ? 'article' : 'website']]
+      .concat(generated || shareCover?.startsWith('/images/share-covers/wide/')
+        ? [['og:image:width','1200'],['og:image:height','630']] : [])
+      .concat(cardType ? [['og:image:type',cardType]] : [])
+      .concat([['og:image:secure_url',imageUrl]], alternateImage)
       .concat(video ? [['og:video',new URL(video.src, origin).href], ['og:video:secure_url',new URL(video.src, origin).href], ['og:video:type',video.type]] : [])
       .map(([name,value]) => '<meta property="' + name + '" content="' + escape(value) + '">').join('') +
-    '<meta name="twitter:card" content="summary_large_image"><meta name="twitter:title" content="' + escape(pageTitle) +
+    '<meta name="twitter:card" content="summary_large_image"><meta name="twitter:title" content="' + escape(cardTitle) +
     '"><meta name="twitter:description" content="' + escape(socialDescription) + '"><meta name="twitter:image" content="' + escape(imageUrl) + '">';
   const verification = path === '/' && !privatePage
     ? '<meta name="google-site-verification" content="ybXkt5m5xFs7F2FlSUvHyRrWVcUK4I_yvEUSoHESv98">' : '';

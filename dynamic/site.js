@@ -65,6 +65,27 @@ document.querySelectorAll('[data-format]').forEach(button => button.addEventList
   editor.focus();
 }));
 
+async function sharingImageFile(file, limit) {
+  const bitmap = await createImageBitmap(file);
+  try {
+    const scale = Math.min(1, 2000 / Math.max(bitmap.width, bitmap.height));
+    const canvas = document.createElement('canvas');
+    canvas.width = Math.max(1, Math.round(bitmap.width * scale));
+    canvas.height = Math.max(1, Math.round(bitmap.height * scale));
+    const context = canvas.getContext('2d');
+    if (!context) return file;
+    context.fillStyle = '#fff';
+    context.fillRect(0, 0, canvas.width, canvas.height);
+    context.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+    const jpeg = await new Promise(resolve => canvas.toBlob(resolve, 'image/jpeg', 0.88));
+    return jpeg && jpeg.type === 'image/jpeg' && jpeg.size <= limit
+      ? new File([jpeg], file.name.replace(/\.webp$/i, '') + '.jpg', { type:'image/jpeg' })
+      : file;
+  } finally {
+    bitmap.close();
+  }
+}
+
 const uploadForm = document.querySelector('[data-upload]');
 if (uploadForm) {
   const output = uploadForm.querySelector('output');
@@ -98,7 +119,10 @@ if (uploadForm) {
     if (actions) actions.hidden = true;
     output.textContent = 'Μεταφόρτωση…';
     try {
-      const response = await fetch('/admin/upload', { method:'POST', headers:{ 'Content-Type':file.type || 'application/octet-stream' }, body:file });
+      const media = file.type === 'image/webp' || /\.webp$/i.test(file.name)
+        ? await sharingImageFile(file, limit).catch(() => file)
+        : file;
+      const response = await fetch('/admin/upload', { method:'POST', headers:{ 'Content-Type':media.type || 'application/octet-stream' }, body:media });
       if (!response.ok) {
         output.textContent = response.status === 413 ? tooLarge : errors[response.status] || 'Η αποθήκευση δεν επιβεβαιώθηκε. Δοκιμάστε ξανά.';
         return;

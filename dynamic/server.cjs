@@ -652,7 +652,7 @@ for (const image of require('./story-cover-images.json')) {
   }
 }
 for (const path of Object.values(require('./share-covers.json'))) {
-  const file = path.match(/^\/images\/share-covers\/([a-f0-9]{20}\.jpg)$/)?.[1];
+  const file = path.match(/^\/images\/share-covers\/((?:wide\/)?[a-f0-9]{20}\.jpg)$/)?.[1];
   if (file) assets[path] = ['brand/share-covers/' + file, 'image/jpeg'];
 }
 const assetCache = new Map();
@@ -684,11 +684,25 @@ function checkCapacity(extra = 0) {
 function postPage(res, post, posts) {
   const related = posts.filter(candidate => candidate.slug !== post.slug && candidate.category === post.category).slice(0,3);
   const canonical = '/posts/' + post.slug;
-  const image = p.previewImage(post)?.src || '/social/' + post.slug + '.png';
-  const description = post.summary || post.teaser || post.subtitle || p.subtitle;
+  const preview = p.previewImage(post);
+  const image = preview?.src || '/social/' + post.slug + '.png';
+  const mediaId = /^\/media\/([a-f0-9]{32})$/.exec(image)?.[1];
+  const imageType = mediaId ? mediaRow(mediaId)?.type : undefined;
+  const deck = (post.subtitle || '').replace(/\s+/g, ' ').trim();
+  let lead = (post.summary || post.teaser || '').replace(/\s+/g, ' ').trim();
+  if (lead === deck || lead.startsWith(deck + ' ')) lead = lead.slice(deck.length).trimStart();
+  const clip = (value, limit) => {
+    if (value.length <= limit) return value;
+    const start = value.slice(0, limit - 1);
+    return (start.replace(/\s+\S*$/, '').trimEnd() || start) + '…';
+  };
+  const first = clip(deck, lead ? 160 : 240);
+  const separator = first && lead ? (/[.!;…]$/u.test(first) ? ' ' : ' · ') : '';
+  const socialDescription = first + separator + clip(lead, 240 - first.length - separator.length);
+  const description = post.summary || post.teaser || deck || p.subtitle;
   return html(res, p.article(post, archiveText(post), related, origin), {
-    heading: post.title, description, path: canonical, image, video:p.shareVideo(post),
-    socialDescription: post.subtitle && post.subtitle !== description ? post.subtitle + ' · ' + description : description,
+    heading: post.title, description, path: canonical, image, imageType, imageAlt:preview?.alt, video:p.shareVideo(post),
+    socialDescription: socialDescription || description,
     schema: { '@context':'https://schema.org', '@type':'Article', headline:post.title, description, ...(post.subtitle ? { alternativeHeadline:post.subtitle } : {}),
       mainEntityOfPage:origin + canonical, image:new URL(image, origin).href, inLanguage:'el', ...(post.author ? { author:{ '@type':'Person', name:post.author } } : {}), ...((post.legacy || post.imported) ? {} : { datePublished:post.publishAt }) },
   });

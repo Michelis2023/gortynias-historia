@@ -319,7 +319,8 @@ test('public archive and end-to-end editorial workflow', { timeout:15000 }, asyn
       for (const path of [src, ...gallery.map(item => item.src)].filter(path => path.startsWith('/images/'))) {
         const image = await get(path);
         assert.equal(image.status, 200, path);
-        assert.equal(image.headers.get('content-type'), path.endsWith('.png') ? 'image/png' : 'image/webp');
+        const imageTypes = { png:'image/png', jpg:'image/jpeg', webp:'image/webp' };
+        assert.equal(image.headers.get('content-type'), imageTypes[path.split('.').at(-1)], path);
       }
       for (const item of gallery) {
         assert.ok(html.includes('src="' + item.src + '"'), slug);

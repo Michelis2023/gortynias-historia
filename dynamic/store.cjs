@@ -154,8 +154,24 @@ function openStore(path) {
     });
   }
 
+  function syncThanasiaOpening() {
+    const marker = 'gortynia-thanasia-school-opening-2026-12-16';
+    if (db.prepare('SELECT 1 FROM settings WHERE key=?').get(marker)) return;
+    const post = get('to-kafenio-tis-thanasias');
+    if (!post) return;
+    const { slug, version, ...data } = post;
+    const paragraphEnd = data.body.indexOf('\n');
+    const opening = paragraphEnd === -1 ? data.body : data.body.slice(0, paragraphEnd);
+    if (opening.includes("και καρτερούν το λεωφορείο για το Γυμνάσιο και το Λύκειο των Τροπαίων.")) {
+      const updated = opening.replace("και καρτερούν το λεωφορείο για το Γυμνάσιο και το Λύκειο των Τροπαίων.", "και καρτερούν το λεωφορείο για τα Τρόπαια. Άλλα πάνε στο δημοτικό κι άλλα στο γυμνάσιο ή στο λύκειο.");
+      save(slug, { ...data, body: updated + data.body.slice(opening.length) }, version);
+    }
+    db.prepare('INSERT OR IGNORE INTO settings VALUES(?,?)').run(marker, '1');
+  }
+
   function importResearch() {
     researchSeries.forEach(importResearchSeries);
+    syncThanasiaOpening();
     const marker = 'gortynia-lagkadia-bypass-scope';
     const applied = db.prepare('SELECT 1 FROM settings WHERE key=?');
     if (applied.get(marker)) return;
